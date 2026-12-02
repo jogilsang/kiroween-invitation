@@ -37,6 +37,7 @@ export function applyPreset(cfg, id) {
   if (!p) return cfg;
   return normalizeConfig({
     purpose: cfg.purpose, year: cfg.year, nick: cfg.nick, event: cfg.event,
+    stickers: cfg.stickers, say: cfg.say,
     ...structuredClone(p.look),
   }).value;
 }

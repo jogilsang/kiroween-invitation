@@ -40,7 +40,7 @@ About `pre-commit-secret-scan.kiro.hook`: its `when.type` is `preCommit`, which 
 bash .kiro/hooks/selftest.sh
 ```
 
-Runs every script against a clean case and violation cases using temporary files and a throwaway git repo (30 cases on 2026-11-09 including PostFileSave matcher checks on absolute paths, all passing). Secrets used in the test are assembled at runtime so the test file itself stays clean.
+Runs every script against a clean case and violation cases using temporary files and a throwaway git repo (30 cases on 2026-11-09 including PostFileSave matcher checks on absolute paths; 41 on 2026-11-13 after adding the `deploy/make_public.sh` checks that must FAIL on planted drafts, review folders, author-note placeholders and reviewer memos; all passing). Secrets and markers used in the test are assembled at runtime so the test file itself stays clean.
 
 ## secret_scan.sh allowances
 

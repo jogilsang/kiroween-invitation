@@ -31,7 +31,7 @@ const mainJs = readFileSync(join(root, "app", "main.js"), "utf8")
 writeFileSync(join(dist, "main.js"), mainJs);
 
 // optional modules added in the production week: copied with the same path rewrite as main.js
-for (const f of ["audio.js", "gif_worker.js", "motion.js"]) {
+for (const f of ["audio.js", "avatar.js", "gif_export.js", "gif_worker.js", "motion.js", "sticker_drag.js", "stickers.js"]) {
   const src = join(root, "app", f);
   if (!existsSync(src)) continue;
   writeFileSync(join(dist, f), readFileSync(src, "utf8")

@@ -12,6 +12,7 @@ import {
   PRESETS,
   applyPreset,
   buildIcs,
+  icsReason,
   formatSize,
   PARTS_ALLOW,
   receiverView,
@@ -24,11 +25,20 @@ import {
   SWATCHES,
   CANVAS,
   pose,
+  cycleOption,
   LOOP_SECONDS,
-  planGifSize,
+  encodeConfigChecked,
+  dragTipNext,
+  hintPlan,
+  chipTarget,
 } from "../engine/index.js";
 import { createMotion } from "./motion.js";
 import { createAudioController } from "./audio.js";
+import { isAvatar, previewBox, avatarToPng, avatarFileName } from "./avatar.js";
+import { createStickerEditor } from "./stickers.js";
+import { createStickerDrag } from "./sticker_drag.js";
+import { createGifExporter } from "./gif_export.js";
+import { gifProgressPercent } from "../engine/gif_export.js";
 
 const LS_KEY = "ascii-invite:config";
 const $ = (id) => document.getElementById(id);
@@ -60,8 +70,23 @@ function savedTrack() {
   try { const o = JSON.parse(localStorage.getItem("kw:sound") || "null"); return o && typeof o.track === "string" ? o.track : null; } catch { return null; }
 }
 
+// First-use tip (R90): shown after the first sticker is added, gone after the first drag.
+let tipState = { visible: false, learned: false };
+function tip(event) { tipState = dragTipNext(tipState, event); $("dragTip").hidden = !tipState.visible; }
+let stickerDrag = null; // set below; the editor calls onSelect once while it is being built
+const stickerEditor = createStickerEditor({
+  root: $("stickers"), onChange: () => onInput(),
+  onSelect: () => stickerDrag && stickerDrag.mark(), onAdd: () => tip("add"), onEmpty: () => tip("cleared"),
+});
+stickerDrag = createStickerDrag({ art: $("art"), editor: stickerEditor, onDragged: () => tip("dragged") });
+if (window.ResizeObserver) new ResizeObserver(() => stickerDrag.sync()).observe($("art"));
+// The phone preview is sticky; its height (it grows with messages) feeds scroll-padding-top so focus never hides under it.
+const previewEl = document.querySelector(".preview");
+const syncPreviewH = () => document.documentElement.style.setProperty("--preview-h", `${Math.ceil(previewEl.getBoundingClientRect().height)}px`);
+if (window.ResizeObserver) new ResizeObserver(syncPreviewH).observe(previewEl);
+
 function readRaw() {
-  return { nick: $("nick").value, date: $("evDate").value, time: $("evTime").value, place: $("evPlace").value };
+  return { nick: $("nick").value, say: stickerEditor.say(), date: $("evDate").value, time: $("evTime").value, place: $("evPlace").value };
 }
 
 function readUi() {
@@ -82,6 +107,8 @@ function readUi() {
     glow: $("glow").value,
     costume: $("costume").value,
     scene: $("scene").value,
+    stickers: stickerEditor.stickers(),
+    say: stickerEditor.say(),
   }).value;
 }
 
@@ -90,15 +117,22 @@ function buildCostumeTint() {
   for (const k of Object.keys(SWATCHES)) $("costumeTint").add(new Option(k, k));
 }
 
+const PART_ICON = { hat: "🎩", horns: "😈", moon: "🌙", bats: "🦇", cobweb: "🕸️", crow: "🐦‍⬛", cat: "🐈‍⬛", tombstone: "🪦", skull: "💀", candle: "🕯️", pumpkins: "🎃" };
+
+// One toggle chip per asset from the engine's allow-list. The checkbox stays a real checkbox (Space toggles it,
+// a screen reader says checked); the label is drawn as the chip. The color select shows only while the chip is on.
 function buildAssetRows() {
   const box = $("assets");
   for (const id of PARTS_ALLOW) {
     const row = document.createElement("div");
     row.className = "asset";
     const label = document.createElement("label");
+    label.className = "tog";
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.value = id;
-    label.append(cb, " " + id);
+    const ico = document.createElement("span");
+    ico.className = "ico"; ico.setAttribute("aria-hidden", "true"); ico.textContent = PART_ICON[id] || "";
+    label.append(cb, ico, " " + id);
     const sel = document.createElement("select");
     sel.dataset.asset = id;
     sel.setAttribute("aria-label", `${id} color`);
@@ -108,6 +142,60 @@ function buildAssetRows() {
     box.append(row);
     cb.addEventListener("change", render);
     sel.addEventListener("change", render);
+  }
+}
+
+// ---- Choice chips (costume, expression, scene): a radio group of picture buttons that drives the hidden select.
+// The select stays the single source of truth, so readUi, writeUi, presets, remix and share links work as before.
+const NEUTRAL = { purpose: "join", year: 2026, nick: "" };
+const thumbSrc = (over, format) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(renderSvg(normalizeConfig({ ...NEUTRAL, ...over }).value, { format }));
+const CHIP_THUMB = {
+  mood: (v) => thumbSrc({ mood: v }, "avatar"),
+  costume: (v) => thumbSrc({ costume: v }, "avatar"),
+  scene: (v) => thumbSrc({ scene: v }, "square"),
+};
+
+function buildChoiceChips(id) {
+  const group = $(id + "Chips");
+  const sel = $(id);
+  const chips = [];
+  for (const o of sel.options) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.setAttribute("role", "radio");
+    b.dataset.val = o.value;
+    const img = document.createElement("img");
+    img.alt = ""; img.setAttribute("aria-hidden", "true"); img.src = CHIP_THUMB[id](o.value);
+    const name = document.createElement("span");
+    name.textContent = o.textContent;
+    b.append(img, name);
+    chips.push(b);
+    group.append(b);
+  }
+  const pick = (b, focus) => {
+    sel.value = b.dataset.val;
+    sel.dispatchEvent(new Event("input", { bubbles: true }));  // mood listens to input
+    sel.dispatchEvent(new Event("change", { bubbles: true })); // costume and scene listen to change
+    syncChips();
+    if (focus) b.focus();
+  };
+  for (const b of chips) {
+    b.addEventListener("click", () => pick(b, false));
+    b.addEventListener("keydown", (e) => {
+      const to = chipTarget(chips.indexOf(b), e.key, chips.length);
+      if (to >= 0) { e.preventDefault(); pick(chips[to], true); }
+    });
+  }
+}
+
+function syncChips() {
+  for (const id of ["mood", "costume", "scene"]) {
+    for (const b of $(id + "Chips").children) {
+      const on = b.dataset.val === $(id).value;
+      b.setAttribute("aria-checked", String(on));
+      b.setAttribute("tabindex", on ? "0" : "-1"); // roving tabindex: one Tab stop per group
+    }
   }
 }
 
@@ -164,35 +252,85 @@ function writeUi(cfg) {
   $("evDate").value = cfg.event.date;
   $("evTime").value = cfg.event.time;
   $("evPlace").value = cfg.event.place;
+  stickerEditor.set(cfg.stickers, cfg.say);
 }
 
 function setHint(msg) { $("hint").textContent = msg || ""; }
+
+// The result line clears itself after a while (never failures or links), or the close button does it.
+// Other modules write #hint directly, so we watch the element instead of wrapping every caller.
+let hintTimer;
+function syncHint() {
+  clearTimeout(hintTimer);
+  const el = $("hint");
+  const plan = hintPlan(el.textContent, !!el.querySelector("a"));
+  $("hintRow").hidden = el.textContent.trim() === "";
+  $("hintClose").hidden = !plan.close;
+  if (plan.ms !== null) hintTimer = setTimeout(() => setHint(""), plan.ms);
+}
+new MutationObserver(syncHint).observe($("hint"), { childList: true, characterData: true, subtree: true });
+// Closing hides the button that has focus; hand focus back to the last save/share button used (if any) instead of dropping it to <body>.
+let lastActionBtn = null;
+document.querySelector(".actions.top").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) lastActionBtn = b; });
+$("hintClose").addEventListener("click", () => {
+  setHint("");
+  if (lastActionBtn && !lastActionBtn.disabled && !lastActionBtn.hidden) lastActionBtn.focus();
+});
 
 function render() {
   const cfg = readUi();
   const format = $("format").value;
   const { width, height } = formatSize(format);
   $("art").style.aspectRatio = `${width} / ${height}`;
-  $("art").style.maxWidth = format === "story" ? "304px" : format === "wide" ? "760px" : "540px";
+  $("art").style.setProperty("--ar", String(width / height)); // the phone layout sizes the picture from its height (style.css)
+  const box = previewBox(format); // avatar: round preview
+  $("art").className = box ? box.className : "art";
+  $("art").style.maxWidth = box ? box.maxWidth : format === "story" ? "304px" : format === "wide" ? "760px" : "540px";
   $("art").innerHTML = renderSvg(cfg, { format });
-  motion.attach($("art"));
+  motion.attach($("art"), { onTap: cycleGhost });
+  stickerDrag.sync();
   const meta = buildInviteText(cfg).meta;
   $("art").setAttribute("aria-label", `${meta.purpose} invitation, ${meta.banner}${cfg.nick ? ", " + cfg.nick : ""}`);
   syncIcsButton(cfg);
+  syncCycleButtons(cfg);
+  syncChips();
   return cfg;
 }
 
-const ICS_HELP = "Calendar needs a date like Oct 31, 10/31 or 10월 31일 and a time like 7:00 PM, 19:00 or 오후 7시.";
+// ---- Tap the ghost to change it (R75): head -> costume, face -> expression. The two buttons
+// are the keyboard and screen reader route; both go through cycleOption and the same form fields.
+const CYCLE_LABEL = { head: ["costume", "costume"], face: ["mood", "expression"] };
+
+function cycleGhost(zone) {
+  const r = cycleOption(readUi(), zone);
+  if (!r.option) return;
+  writeUi(r.cfg);
+  render();
+  if (zone === "head") audio.playSfx("creak"); // a new costume: the wardrobe door creaks (R84); silent unless sound is on
+  setHint(`${CYCLE_LABEL[zone][1][0].toUpperCase()}${CYCLE_LABEL[zone][1].slice(1)}: ${r.value}.`);
+}
+
+function syncCycleButtons(cfg) {
+  const set = (id, zone) => {
+    const [key, name] = CYCLE_LABEL[zone];
+    const b = $(id);
+    if (!b) return;
+    b.textContent = `Next ${name}`;
+    b.setAttribute("aria-label", `Next ${name}, now ${cfg[key]}`);
+  };
+  set("cycleCostume", "head");
+  set("cycleMood", "face");
+}
 
 // The calendar button is enabled only when the date (and time, if given) can be read.
+// The reason is always written on the page (a tooltip never shows on a phone); the engine words it.
 function syncIcsButton(cfg) {
-  const ok = buildIcs(cfg) !== null;
+  const reason = icsReason(cfg);
   const btn = $("saveIcs");
-  btn.disabled = !ok;
-  btn.title = ok ? "Download a calendar entry" : ICS_HELP;
-  // The tooltip never shows on a phone, so the reason is also written on the page.
-  const hasDate = cfg.event && cfg.event.date;
-  $("icsNote").textContent = ok || !hasDate ? "" : ICS_HELP;
+  // aria-disabled, not disabled: the button stays focusable so a keyboard user reaches it and hears the reason (aria-describedby).
+  btn.setAttribute("aria-disabled", String(reason !== ""));
+  btn.title = reason || "Download a calendar entry";
+  $("icsNote").textContent = reason;
 }
 
 let debounce;
@@ -205,6 +343,16 @@ function savePng() {
   const format = $("format").value;
   const { width, height } = formatSize(format);
   const svg = renderSvg(cfg, { format });
+  if (isAvatar(format)) { // transparent 1024 px PNG, see app/avatar.js
+    avatarToPng(svg).then(({ blob }) => {
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = u; a.download = avatarFileName(cfg); a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1000);
+      setHint("Saved profile picture (1024x1024 PNG, transparent outside the circle).");
+    }).catch(() => setHint("Could not make the profile picture here."));
+    return;
+  }
   const blob = new Blob([svg], { type: "image/svg+xml" });
   const url = URL.createObjectURL(blob);
   const img = new Image();
@@ -225,92 +373,42 @@ function savePng() {
 }
 
 
-// ---- GIF export (R77-R80): frames from pose(t) over exactly one loop, encoded in a worker ----
-const GIF_BUDGET = 2.5 * 1024 * 1024;
-const GIF_FRAMES = 40;
-const GIF_MAX_SIDE = 720;
-const GIF_DELAY_CS = Math.round((LOOP_SECONDS * 100) / GIF_FRAMES); // 40 frames x 10 cs = one 4 s loop
-
-function rasterFrame(svg, w, h, ctx) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-    const img = new Image();
-    img.onload = () => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
-      URL.revokeObjectURL(url);
-      resolve(ctx.getImageData(0, 0, w, h).data.buffer.slice(0));
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("could not draw a frame")); };
-    img.src = url;
-  });
+// ---- GIF export (R77-R80, R86-R88): all the work is in gif_export.js; this only wires the button ----
+// The progress bar follows the percentage in the progress text; before the first number it just spins (no value).
+function gifHint(msg) {
+  const pct = gifProgressPercent(msg);
+  const bar = $("gifBar");
+  if (pct !== null) { bar.hidden = false; bar.value = pct; }
+  setHint(msg);
 }
-
-function encodeInWorker(width, height, frames, onProgress) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker("./gif_worker.js", { type: "module" });
-    worker.onmessage = (e) => {
-      const m = e.data;
-      if (m.type === "progress") onProgress(m.done, m.total);
-      else if (m.type === "done") { worker.terminate(); resolve(m.bytes); }
-      else if (m.type === "error") { worker.terminate(); reject(new Error(m.message)); }
-    };
-    worker.onerror = () => { worker.terminate(); reject(new Error("the GIF worker failed")); };
-    worker.postMessage({ type: "encode", width, height, frames, delayCs: GIF_DELAY_CS }, frames);
-  });
-}
-
-async function buildGif(cfg, format, width, height, progress) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  const frames = [];
-  for (let k = 0; k < GIF_FRAMES; k++) {
-    progress(`Drawing frames ${k + 1}/${GIF_FRAMES}`);
-    const p = pose((k * LOOP_SECONDS) / GIF_FRAMES, cfg);
-    frames.push(await rasterFrame(renderSvg(cfg, { format, pose: p }), width, height, ctx));
-  }
-  return encodeInWorker(width, height, frames, (d, t) => progress(`Encoding ${d}/${t}`));
-}
+const gifExporter = createGifExporter({ renderSvg, pose, formatSize, loopSeconds: LOOP_SECONDS, hintEl: $("hint"), setHint: gifHint });
 
 async function saveGif() {
   const cfg = readUi();
   if (!scanRaw(readRaw()).ok) { setHint("Blocked: the text contains an email, phone number or unsafe content."); return; }
   const btn = $("saveGif");
   btn.disabled = true;
-  const progress = (msg) => setHint(msg);
+  const format = $("format").value;
+  const bar = $("gifBar");
+  bar.removeAttribute("value"); // indeterminate until the first percentage arrives
+  bar.hidden = false;
+  setHint("Making the GIF…");
   try {
-    const format = $("format").value;
-    const full = formatSize(format);
-    // 720 px on the long side is plenty for chat apps and keeps frames quick to draw
-    const k = Math.min(1, GIF_MAX_SIDE / Math.max(full.width, full.height));
-    let size = planGifSize(Math.round(full.width * k), Math.round(full.height * k), GIF_FRAMES, GIF_BUDGET);
-    let bytes = await buildGif(cfg, format, size.width, size.height, progress);
-    let note = "";
-    if (bytes.length > GIF_BUDGET) { // R80: one retry at a smaller size, then say so
-      const w = Math.max(64, Math.floor(size.width * 0.75)), h = Math.max(64, Math.floor(size.height * 0.75));
-      bytes = await buildGif(cfg, format, w, h, progress);
-      size = { width: w, height: h };
-      if (bytes.length > GIF_BUDGET) note = " It is larger than 2.5 MB; some apps may refuse it.";
-    }
-    const url = URL.createObjectURL(new Blob([bytes], { type: "image/gif" }));
-    const a = document.createElement("a");
-    a.href = url; a.download = `kiroween-${cfg.year}-${cfg.purpose}-${format}.gif`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setHint(`Saved GIF (${size.width}x${size.height}, ${(bytes.length / 1048576).toFixed(1)} MB).${note}`);
-    audio.playSfx("pop");
-  } catch (e) {
-    setHint("Could not make the GIF here: " + (e && e.message ? e.message : "unknown error"));
+    const r = await gifExporter.save(cfg, format, `kiroween-${cfg.year}-${cfg.purpose}-${format}.gif`);
+    if (r.ok) audio.playSfx("pop");
   } finally {
     btn.disabled = false;
+    bar.hidden = true;
   }
 }
 
 async function copyLink() {
   const cfg = readUi();
   if (!scanRaw(readRaw()).ok) { setHint("Blocked: the text contains an email, phone number or unsafe content."); return; }
-  const link = `${location.origin}${location.pathname}?i=${encodeConfig(cfg)}`;
-  try { await navigator.clipboard.writeText(link); setHint("Share link copied."); }
+  const enc = encodeConfigChecked(cfg);
+  if (!enc.ok) { setHint("This invitation is too big to share as a link. Remove a sticker or shorten the text."); return; }
+  const link = `${location.origin}${location.pathname}?i=${enc.value}`;
+  try { await navigator.clipboard.writeText(link); setHint("Share link copied."); audio.playSfx("chime"); }
   catch { setHint("Copy this link: " + link); }
 }
 
@@ -324,6 +422,7 @@ function remix() {
 }
 
 function saveIcs() {
+  if ($("saveIcs").getAttribute("aria-disabled") === "true") return; // click, Enter and Space all arrive here
   const cfg = readUi();
   if (!scanRaw(readRaw()).ok) { setHint("Blocked: the text contains an email, phone number or unsafe content."); return; }
   const text = buildIcs(cfg);
@@ -332,7 +431,7 @@ function saveIcs() {
   const a = document.createElement("a");
   a.href = url; a.download = `kiroween-${cfg.year}.ics`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setHint("Calendar file saved.");
+  setHint("Calendar file saved."); audio.playSfx("chime");
 }
 
 function saveCfg() {
@@ -384,12 +483,12 @@ function showReceiver(cfg) {
     const a = document.createElement("a");
     a.href = url; a.download = `kiroween-${cfg.year}.ics`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    hint.textContent = "Calendar file saved.";
+    hint.textContent = "Calendar file saved."; audio.playSfx("chime");
   });
   $("recvShare").addEventListener("click", () => nativeShare(cfg, hint));
   $("recvCopy").addEventListener("click", async () => {
     const link = shareUrl(cfg);
-    try { await navigator.clipboard.writeText(link); hint.textContent = "Link copied."; }
+    try { await navigator.clipboard.writeText(link); hint.textContent = "Link copied."; audio.playSfx("chime"); }
     catch { hint.textContent = "Copy this link: " + link; }
   });
   $("recvEdit").addEventListener("click", () => {
@@ -429,19 +528,22 @@ function boot() {
   buildPresets();
   buildAssetRows();
   buildCostumeTint();
+  for (const id of ["mood", "costume", "scene"]) buildChoiceChips(id);
   for (const el of ["costume", "costumeTint", "scene", "format"]) $(el).addEventListener("change", render);
   for (const el of ["year", "nick", "evDate", "evTime", "evPlace", "mood", "palette", "glow"]) $(el).addEventListener("input", onInput);
   $("savePng").addEventListener("click", savePng);
   $("saveGif").addEventListener("click", saveGif);
   $("soundToggle").addEventListener("click", () => toggleSound($("hint")));
-  $("trackSel").addEventListener("change", () => audio.setTrack($("trackSel").value));
+  $("trackSel").addEventListener("change", () => { audio.setTrack($("trackSel").value); audio.playSfx("tick"); });
   const st = savedTrack();
   if (st && [...$("trackSel").options].some((o) => o.value === st)) $("trackSel").value = st;
-  if ($("recvSound")) $("recvSound").addEventListener("click", () => toggleSound($("recvHint")));
+  if ($("recvSound")) $("recvSound").addEventListener("click", () => toggleSound($("recvHint")).then(() => audio.playSfx("open"))); // turning sound on opens the invitation
   $("copyLink").addEventListener("click", copyLink);
   $("saveCfg").addEventListener("click", saveCfg);
   $("saveIcs").addEventListener("click", saveIcs);
   $("remix").addEventListener("click", remix);
+  $("cycleCostume").addEventListener("click", () => cycleGhost("head"));
+  $("cycleMood").addEventListener("click", () => cycleGhost("face"));
 
   $("shareNative").addEventListener("click", () => nativeShare(readUi(), $("hint")));
 

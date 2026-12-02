@@ -11,7 +11,7 @@ export const SFX = Object.freeze({
     Object.freeze({ type: "sine", freq0: 220, freq1: 90, delay: 0, dur: 0.18, gain: 0.16 }),
     Object.freeze({ type: "triangle", freq0: 330, freq1: 140, delay: 0.02, dur: 0.14, gain: 0.08 }),
   ]),
-  // sticker: a short bright bubble that rises
+  // pop: a short bright bubble that rises; played when Save as GIF succeeds
   pop: Object.freeze([
     Object.freeze({ type: "sine", freq0: 420, freq1: 900, delay: 0, dur: 0.09, gain: 0.2 }),
     Object.freeze({ type: "triangle", freq0: 840, freq1: 1500, delay: 0.01, dur: 0.05, gain: 0.06 }),
@@ -21,6 +21,22 @@ export const SFX = Object.freeze({
     Object.freeze({ type: "sawtooth", freq0: 110, freq1: 190, delay: 0, dur: 0.5, gain: 0.07 }),
     Object.freeze({ type: "square", freq0: 135, freq1: 230, delay: 0.05, dur: 0.4, gain: 0.04 }),
     Object.freeze({ type: "sawtooth", freq0: 190, freq1: 120, delay: 0.5, dur: 0.35, gain: 0.06 }),
+  ]),
+  // opening the invitation: the creak, then a soft two-note sparkle when the lid is up
+  open: Object.freeze([
+    Object.freeze({ type: "sawtooth", freq0: 100, freq1: 175, delay: 0, dur: 0.45, gain: 0.06 }),
+    Object.freeze({ type: "square", freq0: 125, freq1: 210, delay: 0.04, dur: 0.36, gain: 0.03 }),
+    Object.freeze({ type: "sine", freq0: 784, freq1: 784, delay: 0.5, dur: 0.22, gain: 0.08 }),
+    Object.freeze({ type: "sine", freq0: 1175, freq1: 1175, delay: 0.58, dur: 0.3, gain: 0.07 }),
+  ]),
+  // something finished (saved, copied): two short rising notes
+  chime: Object.freeze([
+    Object.freeze({ type: "sine", freq0: 660, freq1: 660, delay: 0, dur: 0.12, gain: 0.12 }),
+    Object.freeze({ type: "sine", freq0: 990, freq1: 990, delay: 0.09, dur: 0.22, gain: 0.12 }),
+  ]),
+  // a light UI tick (picking a track, toggling a choice)
+  tick: Object.freeze([
+    Object.freeze({ type: "triangle", freq0: 1200, freq1: 800, delay: 0, dur: 0.04, gain: 0.12 }),
   ]),
 });
 

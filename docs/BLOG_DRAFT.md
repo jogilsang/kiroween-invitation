@@ -7,6 +7,8 @@ Where it goes: AWS Builder Center (builder.aws.com/create/content) as a communit
 Title (255 characters max):
 Green tests were not enough: what Kiro Crew found in my Kiroween 2026 project
 
+Numbers in this draft (117 tests, 10 properties) are as of the 2026-11-08 post and are left as published; current figures are in DEVPOST_SUBMISSION.md.
+
 Description (512 characters max):
 I built a Halloween invitation generator with Kiro for Kiroween 2026. A second Kiro tool, Kiro Crew, reviewed it in a real browser and found two bugs that 117 passing tests could not see. Notes on specs, hooks, steering, property-based tests, and what I did not verify.
 
@@ -20,7 +22,7 @@ I like writing down what I learn at hackathons, so this is the first of a few ex
 
 - Live demo: https://kiroween-invitation.chogilsang.net
 - Code (MIT): https://github.com/jogilsang/kiroween-invitation
-- Demo video (under 3 minutes): https://youtu.be/jlC4mtg_viE
+- Demo video (under 3 minutes): https://youtu.be/lT7tG6Jhf3o
 
 The part worth telling is how Kiro was used, and the one lesson I would keep.
 

@@ -21,6 +21,14 @@ export const SWATCHES = Object.freeze({
   bone: "#efe6d0", blood: "#e0203f", ice: "#7fd6ff",
 });
 export const SWATCH_KEYS = Object.keys(SWATCHES);
+// Stickers (R85): pure data, drawn later by the renderer. Names only.
+export const STICKER_KEYS = Object.freeze(["bat", "star", "candy", "spider", "moon", "skull", "heart", "leaf"]);
+export const STICKER_MAX = 8;
+export const STICKER_RANGE = Object.freeze({
+  x: [0, 1000], y: [0, 1000], s: [50, 200], r: [-180, 180],
+});
+// Speech bubble text length (code points).
+export const SAY_MAX = 24;
 export const EVENT_MAX = Object.freeze({ date: 16, time: 12, place: 32 });
 
 export const YEAR_MIN = 2000;
@@ -85,6 +93,39 @@ export function sanitizeEventText(raw, max) {
   return cleanText(raw, TEXT_DISALLOWED, max);
 }
 
+/** Sanitize a speech-bubble phrase: same character rules as the nickname. */
+export function sanitizeSay(raw) {
+  return cleanText(raw, NICK_DISALLOWED, SAY_MAX);
+}
+
+function isIntIn(v, [lo, hi]) {
+  return Number.isInteger(v) && v >= lo && v <= hi;
+}
+
+/**
+ * Keep valid stickers, drop each bad one with a reason (never fail as a whole).
+ * Valid stickers beyond STICKER_MAX are dropped too. Output holds only the
+ * five known keys, copied by value.
+ */
+function normalizeStickers(raw, reasons) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  let invalid = 0;
+  let extra = 0;
+  for (const it of raw) {
+    const ok = it && typeof it === "object" && !Array.isArray(it)
+      && STICKER_KEYS.includes(it.k)
+      && isIntIn(it.x, STICKER_RANGE.x) && isIntIn(it.y, STICKER_RANGE.y)
+      && isIntIn(it.s, STICKER_RANGE.s) && isIntIn(it.r, STICKER_RANGE.r);
+    if (!ok) { invalid++; continue; }
+    if (out.length >= STICKER_MAX) { extra++; continue; }
+    out.push({ k: it.k, x: it.x, y: it.y, s: it.s, r: it.r });
+  }
+  if (invalid) reasons.push(`${invalid} invalid sticker(s) dropped`);
+  if (extra) reasons.push(`${extra} sticker(s) over the limit of ${STICKER_MAX} dropped`);
+  return out;
+}
+
 function pickEnum(raw, allow, fallback) {
   return allow.includes(raw) ? raw : fallback;
 }
@@ -147,6 +188,10 @@ export function normalizeConfig(raw) {
   const scene = pickEnum(r.scene, SCENES, DEFAULTS.scene);
   if (scene !== r.scene && r.scene !== undefined) reasons.push(`scene fell back to "${scene}"`);
 
+  const stickers = normalizeStickers(r.stickers, reasons);
+  const say = sanitizeSay(r.say);
+  if (say.changed && r.say !== undefined) reasons.push("say sanitized");
+
   const value = {
     purpose,
     year,
@@ -159,6 +204,8 @@ export function normalizeConfig(raw) {
     glow,
     costume,
     scene,
+    stickers,
+    say: say.value,
   };
   return { ok: reasons.length === 0, value, reasons };
 }

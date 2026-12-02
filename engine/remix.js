@@ -63,6 +63,8 @@ export function remixConfig(cfg, seed) {
     year: cfg.year,
     nick: cfg.nick,
     event: cfg.event,
+    stickers: cfg.stickers,
+    say: cfg.say,
     ghost: { parts },
     tints,
     mood, palette, glow, costume, scene,

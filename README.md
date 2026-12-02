@@ -21,14 +21,17 @@
 5. Click **Add to calendar (.ics)** to download a calendar entry, or **Copy share link** (or **Share** where your browser has a share sheet).
 6. Open the link in a new tab: you see what the person who received it sees, the **receiver view**. It shows the exact same invitation, a days-to-go countdown, Add to calendar, Make your own, and Edit this invitation (which opens the editor with the same settings).
 
-What you can combine: 3 purposes, 3 moods, 3 palettes, 2 glow levels, 11 Halloween assets with 6 colors each, 4 costumes, 4 backdrop scenes, 3 export sizes. Everything runs in your browser; nothing is sent to a server.
+What you can combine: 3 purposes, 8 moods (uneasy, screaming, hollow, wink, sleepy, surprised, blush, joy), 3 palettes, 2 glow levels, 11 Halloween assets with 6 colors each, 4 costumes, 4 backdrop scenes, 3 export sizes. Everything runs in your browser; nothing is sent to a server.
 
 Receiver view details: it appears only when the link decodes; the countdown shows only for a readable date that is today or later; the page title becomes "<name>'s invitation"; on a narrow screen (760 px or less) the preview comes first; the entrance animation is CSS only and is off under `prefers-reduced-motion`. Opening it on a real phone, Safari and Firefox is not verified.
+
+The ghost is alive on `main`: it floats, blinks and breathes (`engine/pose.js`, still under `prefers-reduced-motion`), squashes when pressed and stretches or squashes when dragged (`engine/spring.js`). **Save as GIF** encodes one seamless loop in a Web Worker (`engine/gif.js`, 720 px cap, one smaller retry). Music is off until you tap the toggle: three CC0 tracks (`assets/audio/LICENSES.md`) plus sound effects synthesized in code. Not yet verified on a real phone, Safari or Firefox. Tap the ghost's head or face to change its costume or expression, drag stickers in the preview, save a round avatar, and share it all as a v2 link (`.kiro/specs/kiroween-invitation/tasks.md`, PW7-PW10); phone touch feel is not yet checked by a human.
 
 ## Run locally
 
 ```bash
-# Engine tests (pure functions, no browser) — Node 22.12+
+# Tests (pure functions, no browser) — Node 22.12+. 312 tests on 2026-11-11 (integration branch).
+# Run npm install first: some tests use fast-check.
 node --test
 
 # Property-based tests
@@ -43,8 +46,8 @@ python3 -m http.server 8137
 
 ## How it works (engine / app split)
 
-- `engine/` — pure functions, no DOM, no network. Deterministic SVG rendering (`svg.js`), layer composition, invite text, share encode/decode, safety scan. Runs under Node for tests and PBT.
-- `app/` — the screen. Calls the engine only; holds UI state, inline SVG preview, SVG→canvas PNG export, clipboard.
+- `engine/` — pure functions, no DOM, no network. Deterministic SVG rendering (`svg.js`), motion (`pose.js`, `spring.js`), GIF encoder (`gif.js`), sound-effect plans (`sfx.js`), layer composition, invite text, share encode/decode, safety scan. Runs under Node for tests and PBT.
+- `app/` — the screen. Calls the engine only; holds UI state, inline SVG preview, SVG→canvas PNG export, animation loop, GIF worker, audio playback, clipboard.
 - `.kiro/` — Kiro specs, hooks, steering, and custom agents used to build this (required by Kiroween; see `docs/KIRO_EVIDENCE.md`).
 
 ## Kiro usage

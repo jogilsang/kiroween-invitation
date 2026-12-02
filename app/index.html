@@ -49,15 +49,14 @@
       <p class="intro">Pick a look, add your name, then save the picture or copy a link. Everything happens in your browser. The picture is a vector illustration (SVG).</p>
       <div class="actions top">
         <button type="button" id="remix" class="remix">Remix the look</button>
-        <button type="button" id="savePng">Save as image</button>
-        <button type="button" id="saveGif">Save as GIF</button>
-        <button type="button" id="copyLink">Copy share link</button>
-        <button type="button" id="saveIcs" disabled>Add to calendar (.ics)</button>
-        <button type="button" id="shareNative" hidden>Share…</button>
-        <button type="button" id="saveCfg" title="Remembers this setup in this browser only">Remember on this device</button>
+        <button type="button" id="savePng" class="primary">Save as image</button>
+        <button type="button" id="saveGif" class="secondary">Save as GIF</button>
+        <button type="button" id="copyLink" class="secondary">Copy share link</button>
+        <button type="button" id="saveIcs" class="secondary" aria-describedby="icsNote" aria-disabled="true">Add to calendar (.ics)</button>
+        <p class="ics-note" id="icsNote" aria-live="polite"></p>
+        <button type="button" id="shareNative" class="secondary" hidden>Share…</button>
+        <button type="button" id="saveCfg" class="tertiary" title="Remembers this setup in this browser only">Remember on this device</button>
       </div>
-      <p class="hint" id="hint" role="status" aria-live="polite"></p>
-      <p class="ics-note" id="icsNote" aria-live="polite"></p>
 
       <fieldset class="presets">
         <legend>Start from a look</legend>
@@ -80,8 +79,10 @@
         <input type="text" id="nick" maxlength="24" placeholder="your handle" aria-describedby="hint" />
       </label>
 
-      <label>Mood
-        <select id="mood">
+      <div class="field">
+        <span class="lbl" id="moodLabel">Mood</span>
+        <div class="chips" id="moodChips" role="radiogroup" aria-labelledby="moodLabel"><!-- chips are built from the select below (see main.js) --></div>
+        <select id="mood" hidden>
           <option value="screaming">screaming</option>
           <option value="uneasy">uneasy</option>
           <option value="hollow">hollow</option>
@@ -91,7 +92,7 @@
           <option value="blush">blush</option>
           <option value="joy">joy</option>
         </select>
-      </label>
+      </div>
 
       <label>Palette
         <select id="palette">
@@ -108,27 +109,29 @@
         </select>
       </label>
 
-      <label>Costume
-        <div class="pair">
-          <select id="costume">
+      <div class="field">
+        <span class="lbl" id="costumeLabel">Costume</span>
+        <div class="chips" id="costumeChips" role="radiogroup" aria-labelledby="costumeLabel"><!-- chips are built from the select below (see main.js) --></div>
+        <select id="costume" hidden>
             <option value="none">none</option>
             <option value="dracula">dracula</option>
             <option value="mummy">mummy</option>
             <option value="pirate">pirate</option>
             <option value="skeleton">skeleton</option>
           </select>
-          <select id="costumeTint" aria-label="costume color"><option value="">default</option></select>
-        </div>
-      </label>
+        <select id="costumeTint" aria-label="costume color"><option value="">default</option></select>
+      </div>
 
-      <label>Scene
-        <select id="scene">
+      <div class="field">
+        <span class="lbl" id="sceneLabel">Scene</span>
+        <div class="chips" id="sceneChips" role="radiogroup" aria-labelledby="sceneLabel"><!-- chips are built from the select below (see main.js) --></div>
+        <select id="scene" hidden>
           <option value="sky">night sky</option>
           <option value="graveyard">graveyard</option>
           <option value="house">haunted house</option>
           <option value="forest">forest</option>
         </select>
-      </label>
+      </div>
 
       <fieldset class="event">
         <legend>Event details (optional)</legend>
@@ -142,11 +145,14 @@
         <!-- rows are generated from the engine's asset list and swatches (see main.js) -->
       </fieldset>
 
+      <fieldset class="event" id="stickers"><!-- built by stickers.js --></fieldset>
+
       <label>Export size
         <select id="format">
           <option value="square">square 1080x1080</option>
           <option value="story">story 1080x1920 (9:16)</option>
           <option value="wide">wide 1920x1080 (16:9)</option>
+          <option value="avatar">profile picture 1024x1024 (round)</option>
         </select>
       </label>
 
@@ -154,6 +160,17 @@
 
     <section class="preview" aria-label="Invitation preview">
       <div id="art" class="art" role="img" aria-label="Halloween invitation"></div>
+      <!-- results of Save / Copy / GIF live here, under the picture that stays in view while the panel scrolls -->
+      <div class="hint-row" id="hintRow" hidden>
+        <p class="hint result" id="hint" role="status" aria-live="polite"></p>
+        <button type="button" class="hint-close" id="hintClose" aria-label="Dismiss message" hidden>&times;</button>
+      </div>
+      <p class="drag-tip" id="dragTip" hidden>&#x2725; Drag the sticker in the picture to move it.</p>
+      <progress class="gif-bar" id="gifBar" max="100" aria-label="GIF progress" hidden></progress>
+      <div class="sound" role="group" aria-label="Change the ghost">
+        <button type="button" id="cycleCostume">Next costume</button>
+        <button type="button" id="cycleMood">Next expression</button>
+      </div>
       <div class="sound" role="group" aria-label="Music">
         <button type="button" id="soundToggle" aria-pressed="false">Music: off</button>
         <select id="trackSel" aria-label="Music track">

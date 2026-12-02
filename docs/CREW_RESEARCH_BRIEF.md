@@ -14,7 +14,7 @@
 보라색 다크 테마 위에 하얀 Kiro 고스트와 핼러윈 펌킨이 어우러진 **그로테스크하게 멋있는 핼러윈 초대장**을, 설정 조합으로 매번 다르게 생성·저장(PNG)·공유(URL)하는 **서버 없는 클라이언트 전용 웹앱**. 용도 join/notice/recruit, 연도 가변, mood/palette/glow/parts 조합. 결정론: 같은 설정 = 같은 결과.
 
 ## 2. 현재 상태 (사실, 2026-11-05 기준 — Crew는 파일로 교차검증할 것)
-- 코드 위치: `project_my/hackathon/kiroween_2026/ascii-invite/` (private repo `my-hackathon`).
+- 코드 위치: 이 저장소 루트.
 - 스택: JS 단일(ES modules), 빌드 없음. 순수 엔진 + 정적 앱. Node 내장 test runner + fast-check(PBT).
 - 엔진(순수, DOM/네트워크/난수/시계 없음): `engine/svg.js`(결정론 SVG 문자열), `invite.js`(검증·문구·escapeXml), `compose.js`(레이어·배타 규칙), `share.js`(URL base64url 인코딩), `scan.js`(안전 스캔).
 - 앱: `app/`(인라인 SVG 미리보기, SVG→canvas PNG, 공유 링크, localStorage, noscript, aria).

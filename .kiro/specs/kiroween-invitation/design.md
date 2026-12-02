@@ -43,6 +43,7 @@ InviteConfig {
 | `scan.js` | `scanText`, `scanConfig`, `scanRaw`: script-like content, PII of any script's digits, links, banned phrases (R18, R47) |
 | `remix.js` | `remixConfig(cfg, seed)`: a new look from a seed; the caller supplies the seed (R27-R29) |
 | `presets.js` | `PRESETS`, `applyPreset`: six named looks that never touch the user's text (R40-R42) |
+| `sfx.js` | `SFX`, `sfxPlan(name, now)`: six sound effects (squish, pop, creak, open, chime, tick) as fixed oscillator layers; the player is `app/audio.js` (R84) |
 | `ics.js` | `buildIcs`, `parseEventDate`: a calendar entry from an unambiguous date and time (R36-R38, R48) |
 
 Rules that hold for all of them: no `Math.random`, no clock; unknown keys fall back
@@ -85,6 +86,19 @@ bytes (R1/R2).
 - The app scans the RAW text before sanitizing (`scanRaw`) and blocks save, share
   and calendar output when it finds PII or markup (R18).
 - On load: URL `?i=` share parameter, else localStorage, else defaults.
+
+### Sound effects (R84)
+
+`app/audio.js` turns `sfxPlan` into oscillators and is silent until the user turns sound on. Call sites in `app/main.js`:
+
+| Effect | When |
+|---|---|
+| `squish` | the ghost is pressed (motion `onPress`) |
+| `creak` | the costume changes by tapping the ghost's head or the Next costume button |
+| `pop` | Save as GIF finishes successfully |
+| `chime` | a share link is copied (editor or receiver) or a calendar file is saved |
+| `tick` | the music track is changed |
+| `open` | sound is turned on from the receiver view (the opening reveal) |
 
 ## Deployment
 

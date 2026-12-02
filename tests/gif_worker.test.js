@@ -74,3 +74,16 @@ test("test_plan_gif_size_shrinks_when_over_budget", () => {
     assert.throws(() => planGifSize(...args), RangeError);
   }
 });
+
+test("test_gif_worker_answers_ping_and_checks_palette_size", () => {
+  const out = [];
+  handleEncode({ type: "ping" }, (m) => out.push(m));
+  assert.deepEqual(out, [{ type: "pong" }]);
+  for (const maxColors of [1, 256, 2.5, "8", null]) {
+    assert.equal(validateEncodeMessage({ ...good(), maxColors }).ok, false, String(maxColors));
+  }
+  assert.equal(validateEncodeMessage({ ...good(), maxColors: 16 }).ok, true);
+  const res = [];
+  handleEncode({ ...good(), maxColors: 16 }, (m) => res.push(m));
+  assert.equal(res.at(-1).type, "done");
+});

@@ -309,6 +309,331 @@ cases.push(
   }],
 );
 
+// Round 5 (2026-11-19): stickers (share v2 / updateSticker / dragStickerTo /
+// checkSay / renderStickerLayer), GIF encoder (encodeGif / planGifSize),
+// and pose / spring bad-input hardening.
+import {
+  addSticker, updateSticker, dragStickerTo, pointToStickerCoord,
+  checkSay, renderStickerLayer,
+  encodeGif, planGifSize, MAX_FRAMES, MAX_PIXELS, MAX_TOTAL_PIXELS,
+  encodeConfigChecked, serializeConfig, LINK_MAX, STICKER_MAX, STICKER_KEYS,
+  pose, stepSpring, createSpring,
+} from "../engine/index.js";
+
+// Helper: one RGBA frame filled with a solid colour (no actual DOM).
+function solidFrame(w, h, r = 128, g = 0, b = 200, a = 255) {
+  const f = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i++) { f[i*4]=r; f[i*4+1]=g; f[i*4+2]=b; f[i*4+3]=a; }
+  return f;
+}
+
+cases.push(
+  // ── Share v2: forged / oversized links ───────────────────────────────────
+  ["E1", "v2 link: version set to 99 (unsupported)", () => {
+    // Build a raw JSON that claims version 99; decodeConfig must reject and fall back.
+    const forged = Buffer.from(JSON.stringify({
+      p:"join",y:2026,n:"ghost",pa:[],t:{},e:["Oct 31","7 PM","here"],
+      m:"screaming",c:"magenta",g:"strong",k:"none",s:"sky",
+      v:99, st:[], sy:""
+    })).toString("base64url");
+    const d = decodeConfig(forged);
+    return { ok: d.ok, reason: d.reason, purpose: d.value.purpose };
+  }],
+
+  ["E2", "v2 link: sticker count far above STICKER_MAX (200 stickers)", () => {
+    // Over-long lists must be cut to STICKER_MAX; normalize drops the rest.
+    const st = Array.from({ length: 200 }, (_, i) => [0, 100+(i%800), 100, 100, 0]);
+    const forged = Buffer.from(JSON.stringify({
+      p:"join",y:2026,n:"x",pa:[],t:{},e:[],
+      m:"screaming",c:"magenta",g:"strong",k:"none",s:"sky",
+      v:2, st
+    })).toString("base64url");
+    const d = decodeConfig(forged);
+    return { ok: d.ok, stickerCount: d.value.stickers.length, maxAllowed: STICKER_MAX };
+  }],
+
+  ["E3", "v2 link: sticker coords NaN / Infinity / -Infinity in JSON (non-integer)", () => {
+    // JSON does not encode NaN/Infinity, so these are smuggled as strings or
+    // by crafting the array with null values.  normalizeStickers must drop them.
+    const st = [
+      [0, null, 100, 100, 0],           // null x
+      [1, 500, "bad", 100, 0],          // string y
+      [2, Infinity, 100, 100, 0],       // Infinity (becomes null in JSON.stringify)
+    ];
+    // JSON.stringify will turn Infinity → null
+    const forged = Buffer.from(JSON.stringify({
+      p:"join",y:2026,n:"x",pa:[],t:{},e:[],
+      m:"screaming",c:"magenta",g:"strong",k:"none",s:"sky",
+      v:2, st
+    })).toString("base64url");
+    const d = decodeConfig(forged);
+    return { ok: d.ok, stickerCount: d.value.stickers.length };
+  }],
+
+  ["E4", "v2 link: negative sticker index (STICKER_KEYS[-1]) → unknown key", () => {
+    // t[0] is the STICKER_KEYS index. -1 → STICKER_KEYS[-1] = undefined → key 'undefined'.
+    const st = [[-1, 500, 500, 100, 0]];
+    const forged = Buffer.from(JSON.stringify({
+      p:"join",y:2026,n:"x",pa:[],t:{},e:[],
+      m:"screaming",c:"magenta",g:"strong",k:"none",s:"sky",
+      v:2, st
+    })).toString("base64url");
+    const d = decodeConfig(forged);
+    return { ok: d.ok, stickerCount: d.value.stickers.length };
+  }],
+
+  ["E5", "v2 link: sticker key index 9999 → STICKER_KEYS[9999] = undefined", () => {
+    const st = [[9999, 500, 500, 100, 0]];
+    const forged = Buffer.from(JSON.stringify({
+      p:"join",y:2026,n:"x",pa:[],t:{},e:[],
+      m:"screaming",c:"magenta",g:"strong",k:"none",s:"sky",
+      v:2, st
+    })).toString("base64url");
+    const d = decodeConfig(forged);
+    return { stickerCount: d.value.stickers.length };
+  }],
+
+  ["E6", "v2 link: prototype-key sticker (__proto__, constructor, toString)", () => {
+    // Supply st entries where t[0] maps to a prototype key name via crafted STICKER_KEYS lookup.
+    // The index 0 is "bat" which is fine. Test that prototype-key-named keys in t sub-object don't pollute.
+    const maliciousObj = { "__proto__": { polluted: true }, "constructor": "evil" };
+    const cfg = normalizeConfig({ stickers: [maliciousObj] }).value;
+    return { stickerCount: cfg.stickers.length, polluted: ({}).polluted !== undefined };
+  }],
+
+  ["E7", "v2 link: say field as object / array / number (non-string)", () => {
+    // 'sy' that is not a string must be rejected by deserializeRaw (throws → fallback).
+    const cases7 = [
+      { v: 2, p:"join",y:2026,n:"x",pa:[],t:{},e:[],m:"screaming",c:"magenta",g:"strong",k:"none",s:"sky", sy: { evil: 1 } },
+      { v: 2, p:"join",y:2026,n:"x",pa:[],t:{},e:[],m:"screaming",c:"magenta",g:"strong",k:"none",s:"sky", sy: [1,2,3] },
+      { v: 2, p:"join",y:2026,n:"x",pa:[],t:{},e:[],m:"screaming",c:"magenta",g:"strong",k:"none",s:"sky", sy: 42 },
+    ];
+    return cases7.map((o) => {
+      const d = decodeConfig(Buffer.from(JSON.stringify(o)).toString("base64url"));
+      return { ok: d.ok, say: d.value.say };
+    });
+  }],
+
+  ["E8", "v2 link: say with HTML / script / RTL override / zero-width chars", () => {
+    // These must be sanitized by sanitizeSay → checkSay; not appear raw in SVG.
+    const payloads = [
+      '<script>alert(1)</script>',
+      '"/><rect/>',
+      "hi\u202Ethere",          // RTL override
+      "ghost\u200Bwalk",        // zero-width space
+      "a\uFEFFb",               // BOM
+    ];
+    return payloads.map((raw) => {
+      const result = checkSay(raw);
+      return { raw: raw.length, clean: result.value, hasRTL: result.value.includes("\u202E"), hasZW: result.value.includes("\u200B") };
+    });
+  }],
+
+  ["E9", "v2 link: encodeConfigChecked refuses a link > LINK_MAX", () => {
+    // Craft a config whose encoded form will exceed LINK_MAX.
+    // 8 stickers with the longest keys + 24-char say + 32-char place should do it.
+    const bigCfg = normalizeConfig({
+      nick: "길상".repeat(12),
+      stickers: STICKER_KEYS.map((k) => ({ k, x: 500, y: 500, s: 100, r: 0 })),
+      say: "Halloween Party 2026 !!",
+      event: { date: "October 31", time: "7:30 PM", place: "서울시 마포구 합정동 지하 1층" },
+    }).value;
+    const result = encodeConfigChecked(bigCfg);
+    return { ok: result.ok, reason: result.ok ? null : result.reason };
+  }],
+
+  ["E10", "v2 link: v1 config (no v field) still decodes after v2 parser added", () => {
+    // A v1 link produced before stickers existed must round-trip unchanged.
+    const v1Cfg = normalizeConfig({ nick: "예지", year: 2026 }).value;
+    // Force no stickers/say so serialization omits v field (v1 form).
+    v1Cfg.stickers = [];
+    v1Cfg.say = "";
+    const param = encodeConfig(v1Cfg);
+    const json = JSON.parse(Buffer.from(param.replace(/-/g,'+').replace(/_/g,'/'), "base64").toString());
+    const hasV = "v" in json;
+    const decoded = decodeConfig(param);
+    return { hasV, ok: decoded.ok, nick: decoded.value.nick, year: decoded.value.year };
+  }],
+
+  // ── Sticker edit helpers: NaN / Infinity / boundary ─────────────────────
+  ["E11", "updateSticker: NaN / Infinity in patch fields", () => {
+    const list = [{ k: "bat", x: 500, y: 500, s: 100, r: 0 }];
+    return {
+      nan_x:  updateSticker(list, 0, { x: NaN }).ok,
+      inf_y:  updateSticker(list, 0, { y: Infinity }).ok,
+      neg_inf_s: updateSticker(list, 0, { s: -Infinity }).ok,
+      nan_r:  updateSticker(list, 0, { r: NaN }).ok,
+    };
+  }],
+
+  ["E12", "updateSticker: out-of-range values are clamped, not rejected", () => {
+    const list = [{ k: "bat", x: 500, y: 500, s: 100, r: 0 }];
+    const r1 = updateSticker(list, 0, { x: -9999, y: 99999, s: 999, r: -9000 });
+    if (!r1.ok) return { ok: false };
+    const st = r1.value[0];
+    return { x: st.x, y: st.y, s: st.s, r: st.r };
+  }],
+
+  ["E13", "updateSticker: negative / float / out-of-bounds index", () => {
+    const list = [{ k: "bat", x: 500, y: 500, s: 100, r: 0 }];
+    return {
+      neg:    updateSticker(list, -1, { x: 100 }).ok,
+      float:  updateSticker(list, 0.5, { x: 100 }).ok,
+      over:   updateSticker(list, 1, { x: 100 }).ok,
+    };
+  }],
+
+  ["E14", "dragStickerTo: NaN / null in pointer position", () => {
+    const list = [{ k: "star", x: 400, y: 400, s: 100, r: 0 }];
+    const grab = { dx: 10, dy: 10 };
+    return {
+      nan_pt:  dragStickerTo(list, 0, grab, { x: NaN, y: 400 }).ok,
+      null_pt: dragStickerTo(list, 0, grab, null).ok,
+      nan_grab: dragStickerTo(list, 0, { dx: NaN, dy: 0 }, { x: 400, y: 400 }).ok,
+    };
+  }],
+
+  ["E15", "pointToStickerCoord: zero-scale matrix (division by zero guard)", () => {
+    const p = { x: 540, y: 540 };
+    const zeroA = { a: 0, d: 1, e: 0, f: 0 };
+    const zeroD = { a: 1, d: 0, e: 0, f: 0 };
+    const good  = { a: 1.08, d: 1.08, e: 0, f: 0 };
+    return {
+      zeroA:  pointToStickerCoord(p, zeroA),
+      zeroD:  pointToStickerCoord(p, zeroD),
+      nan_m:  pointToStickerCoord(p, { a: NaN, d: 1, e: 0, f: 0 }),
+      null_m: pointToStickerCoord(p, null),
+      good:   pointToStickerCoord(p, good) !== null,
+    };
+  }],
+
+  ["E16", "checkSay: non-string inputs (object, array, number, null, undefined)", () => {
+    const inputs = [{ evil: 1 }, [1,2], 42, null, undefined];
+    return inputs.map((v) => { const r = checkSay(v); return { type: typeof v, value: r.value }; });
+  }],
+
+  ["E17", "renderStickerLayer: sticker with script/HTML in say text", () => {
+    const cfg = { stickers: [], say: '<script>alert(1)</script>' };
+    // sanitizeSay strips markup; renderStickerLayer must also escapeXml.
+    const svg = renderStickerLayer(cfg);
+    return { hasScript: svg.includes("<script"), length: svg.length };
+  }],
+
+  // ── GIF encoder: bad input ───────────────────────────────────────────────
+  ["E18", "encodeGif: width / height zero / negative / non-integer", () => {
+    const f = solidFrame(1, 1);
+    const cases18 = [
+      { width:0,   height:1,   frames:[f], delayCs:3 },
+      { width:-1,  height:1,   frames:[f], delayCs:3 },
+      { width:1,   height:0,   frames:[f], delayCs:3 },
+      { width:1.5, height:1,   frames:[f], delayCs:3 },
+    ];
+    return cases18.map((o) => {
+      try { encodeGif(o); return "no error"; }
+      catch (e) { return e instanceof RangeError ? "RangeError" : "OTHER: " + e.message; }
+    });
+  }],
+
+  ["E19", "encodeGif: too many frames (MAX_FRAMES + 1)", () => {
+    const f = solidFrame(4, 4);
+    const frames = Array.from({ length: MAX_FRAMES + 1 }, () => f);
+    try { encodeGif({ width:4, height:4, frames, delayCs:3 }); return "no error"; }
+    catch (e) { return e instanceof RangeError ? "RangeError" : "OTHER: " + e.message; }
+  }],
+
+  ["E20", "encodeGif: frame size mismatches (wrong byte length)", () => {
+    const good = solidFrame(4, 4);         // 64 bytes
+    const short = new Uint8Array(10);       // too short
+    const long  = new Uint8Array(200);      // too long
+    return ["short", "long"].map((name, i) => {
+      try {
+        encodeGif({ width:4, height:4, frames:[name==="short" ? short : long], delayCs:3 });
+        return "no error";
+      } catch (e) { return e instanceof RangeError ? "RangeError" : "OTHER: " + e.message; }
+    });
+  }],
+
+  ["E21", "encodeGif: delayCs out of range (0 / negative / > 1000 / float / NaN)", () => {
+    const f = solidFrame(2, 2);
+    const delays = [0, -1, 1001, 2.5, NaN];
+    return delays.map((d) => {
+      try { encodeGif({ width:2, height:2, frames:[f], delayCs:d }); return "no error"; }
+      catch (e) { return e instanceof RangeError ? "RangeError" : "OTHER: " + e.message; }
+    });
+  }],
+
+  ["E22", "encodeGif: total pixel budget (MAX_TOTAL_PIXELS + 1 total pixels)", () => {
+    // A single huge frame that exceeds MAX_PIXELS.
+    // MAX_PIXELS = 1_000_000; use 1001 x 1001.
+    const bigFrame = solidFrame(1001, 1001);
+    try {
+      encodeGif({ width:1001, height:1001, frames:[bigFrame], delayCs:3 });
+      return "no error";
+    } catch (e) { return e instanceof RangeError ? "RangeError" : "OTHER: " + e.message; }
+  }],
+
+  ["E23", "encodeGif: null / undefined / string as frames array", () => {
+    const cases23 = [null, undefined, "not an array", 42];
+    return cases23.map((frames) => {
+      try { encodeGif({ width:2, height:2, frames, delayCs:3 }); return "no error"; }
+      catch (e) { return e instanceof RangeError ? "RangeError" : "OTHER: " + e.message; }
+    });
+  }],
+
+  // ── planGifSize: bad input ───────────────────────────────────────────────
+  ["E24", "planGifSize: NaN / Infinity / zero / negative source size or budget", () => {
+    const cases24 = [
+      [0,    100, 1, 1_000_000],
+      [-1,   100, 1, 1_000_000],
+      [100,  0,   1, 1_000_000],
+      [NaN,  100, 1, 1_000_000],
+      [100,  100, 0, 1_000_000],
+      [100,  100, 1, NaN],
+      [100,  100, 1, -1],
+      [100,  100, 1, Infinity],   // positive Infinity is accepted by the spec
+      [100,  100, MAX_FRAMES+1, 1_000_000],
+    ];
+    return cases24.map(([sw, sh, fc, budget]) => {
+      try {
+        const r = planGifSize(sw, sh, fc, budget);
+        return { fits: r.fits, w: r.width, h: r.height };
+      } catch (e) { return e instanceof RangeError ? "RangeError" : "OTHER: " + e.message; }
+    });
+  }],
+
+  // ── pose / spring: hostile inputs ────────────────────────────────────────
+  ["E25", "pose(NaN/Infinity/non-number/T_LIMIT boundary) always returns finite numbers", () => {
+    const checkFinite = (p) =>
+      [p.bobY, p.scaleX, p.scaleY, p.glow, p.blink, p.eyeShiftX, ...p.tailWave]
+        .every((n) => typeof n === "number" && Number.isFinite(n));
+    const inputs = [NaN, Infinity, -Infinity, null, undefined, "oops", 1e9];
+    return inputs.map((t) => {
+      const p = pose(t);
+      return { t: String(t), allFinite: checkFinite(p) };
+    });
+  }],
+
+  ["E26", "stepSpring: NaN / Infinity / null state and inputs never throw or produce non-finite", () => {
+    const checkState = (s) =>
+      typeof s === "object" && s !== null
+        && typeof s.x === "number" && Number.isFinite(s.x)
+        && typeof s.v === "number" && Number.isFinite(s.v);
+    const hostile = [
+      [null,          0,         0.016],
+      [{ x:NaN, v:0}, 0,         0.016],
+      [{ x:0, v:Infinity}, 0,    0.016],
+      [createSpring(), NaN,       0.016],
+      [createSpring(), Infinity,  0.016],
+      [createSpring(), 0,         NaN],
+      [createSpring(), 0,         Infinity],
+    ];
+    return hostile.map(([st, inp, dt]) => {
+      const s = stepSpring(st, inp, dt);
+      return { ok: checkState(s) };
+    });
+  }],
+);
+
 for (const [id, desc, fn] of cases) {
   let actual;
   try { actual = fn(); } catch (e) { actual = "THREW: " + (e && e.message); }

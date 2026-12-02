@@ -13,3 +13,6 @@ export * from "./pose.js";
 export * from "./spring.js";
 export * from "./gif.js";
 export * from "./sfx.js";
+export * from "./stickers.js";
+export * from "./cycle.js";
+export * from "./choice.js";

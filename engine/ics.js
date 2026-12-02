@@ -124,6 +124,20 @@ function hash(str) {
   return h.toString(16).padStart(8, "0");
 }
 
+const ICS_NEEDS_DATE = "Add a date in Event details to turn this on.";
+const ICS_UNREADABLE = "Calendar needs a date like Oct 31, 10/31 or 10월 31일 and a time like 7:00 PM, 19:00 or 오후 7시.";
+
+/**
+ * Why the calendar button is off, or "" when it works. Pure; the app shows it under the button.
+ * @param {object} cfg normalized config
+ * @returns {string}
+ */
+export function icsReason(cfg) {
+  if (buildIcs(cfg) !== null) return "";
+  const ev = cfg && cfg.event ? cfg.event : {};
+  return ev.date ? ICS_UNREADABLE : ICS_NEEDS_DATE;
+}
+
 /**
  * Build an iCalendar text for the event, or null when the date/time cannot be read.
  * Floating local time: no time zone is invented. Deterministic: no clock, no random.

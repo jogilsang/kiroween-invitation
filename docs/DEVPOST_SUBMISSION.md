@@ -2,7 +2,7 @@
 
 Every field of the Devpost form, ready to paste. Written in English because the rules require it.
 Any square-bracket placeholder (like the repo and video links) is not known yet and must be filled before submitting. Numbers were checked
-against this repo on 2026-11-08 (`node --test` = 131 tests on that date; 139 after 8 static checks; 158 on 2026-11-09 in the kiro-docs2 worktree after the receiver-view tests; `docs/audit_submission.sh`).
+against this repo on 2026-11-08 (`node --test` = 312 tests on 2026-11-19 at main ae65af5; `docs/audit_submission.sh`).
 
 ## Fixed choices (decided, do not change without the CEO)
 - Category: **Costume Contest**
@@ -18,12 +18,12 @@ Kiroween Invitation
 A haunted Halloween invitation generator: pick a look, add your name and the party details, and get a glowing SVG invitation you can save, share by link or add to your calendar. No server, no account.
 
 ## Built with (tags)
-kiro, kiro-cli, kiro-crew, javascript, svg, fast-check, amazon-cloudfront, amazon-s3, aws-cloudformation, node.js
+kiro, kiro-cli, kiro-crew, javascript, svg, web-audio-api, fast-check, amazon-cloudfront, amazon-s3, aws-cloudformation, node.js
 
 ## Try it out links
 - Live app: https://kiroween-invitation.chogilsang.net
 - Code: https://github.com/jogilsang/kiroween-invitation
-- Demo video: https://youtu.be/jlC4mtg_viE
+- Demo video: https://youtu.be/lT7tG6Jhf3o
 
 ## Project story (paste into "About the project")
 
@@ -33,17 +33,18 @@ It is 1 a.m., Mina has been coding alone for hours, and she wants to tell her fr
 
 ### What it does
 Kiroween Invitation turns a few choices into a polished, glowing Halloween invitation built around a white Kiro ghost and a jack-o'-lantern on a dark purple night.
-- Three purposes (join, notice, recruit), any year, any name (Korean and other scripts work), plus optional date, time and place.
+- Three purposes (join, notice, recruit), eight ghost moods, any year, any name (Korean and other scripts work), plus optional date, time and place.
 - Eleven drawn assets (moon, bats, cobweb, crow, cat, tombstone, skull, candle, pumpkins, hat, horns), each in one of six colors; four costumes (Dracula, mummy, pirate, skeleton); four backdrop scenes.
 - Six one-click looks and a **Remix** button that invents a whole new look.
 - Three export sizes (square, story 9:16, wide 16:9) saved as PNG, a share link that stores the whole invitation in the URL, and a calendar file (.ics) when the date can be read.
 - A receiver view: opening a share link shows the invitation with a days-to-go countdown (computed from today's date, only for dates that read and are not past), Add to calendar, a native Share button where the browser has one (otherwise Copy link), Edit, and Make your own. The page title becomes "<name>'s invitation". On phones the preview comes first, and the entrance animation turns off under `prefers-reduced-motion`.
+- A living ghost: it floats, blinks and breathes, squashes under your finger and wobbles back; **Save as GIF** exports a seamless loop; optional music (three CC0 tracks, off until tapped) and synthesized sound effects. Written and tested in code; not yet verified on a real phone.
 - Keyboard-navigable, with text alternatives, and a `noscript` explanation.
 
 The design target for the **Costume Contest** category is a haunting interface that also does real work: the dark, glowing look is the product, and every control changes what the picture says.
 
 ### How we built it with Kiro
-We treated Kiro like a small studio, not a chatbot. The spec was the script (63 requirements, failure paths written first). Steering was the house rules. Hooks were the night watchman (a pre-commit secret scan guarded every commit; the other hooks fire under `kiro-cli --v3`, see the write-up for what we did and did not see). A custom conductor agent drove the build from Kiro CLI, and the other four agents carry tool-level write permissions that we checked by really running the red-team agent (3 of 3 out-of-scope writes refused). Property-based tests were the stress test. And Kiro Crew was the studio next door: an independent reviewer that had never seen the build. The full write-up is in the Kiro usage field and in `docs/KIRO_WRITEUP.md`.
+We treated Kiro like a small studio, not a chatbot. The spec was the script (86 requirements, failure paths written first). Steering was the house rules. Hooks were the night watchman (a pre-commit secret scan guarded every commit; the other hooks fire under `kiro-cli --v3`, see the write-up for what we did and did not see). A custom conductor agent drove the build from Kiro CLI, and the other four agents (and a sixth, `media-lab`, added for the audio and GIF work) carry tool-level write permissions that we checked by really running the red-team agent (3 of 3 out-of-scope writes refused). Property-based tests were the stress test. And Kiro Crew was the studio next door: an independent reviewer that had never seen the build. The full write-up is in the Kiro usage field and in `docs/KIRO_WRITEUP.md`.
 
 The core idea is **model says, code decides**. There is no AI and no randomness in the render path: the same settings always produce the same SVG, byte for byte. Validation, layer rules (a hat and horns cannot both win), the privacy scan and the calendar-date reader are plain code with named tests.
 
@@ -53,7 +54,7 @@ The core idea is **model says, code decides**. There is no AI and no randomness 
 - **Text that does not fit.** Long Korean lines left the frame. The engine has no font measuring, so it estimates text width and squeezes only lines that are too wide.
 
 ### Accomplishments we are proud of
-- 166 passing tests, including 10 property-based tests (about 3,050 generated cases) for determinism and share-link round trips.
+- 312 passing tests, including 17 property-based tests (about 4,400 generated cases) for determinism and share-link round trips.
 - Two red-team rounds (42 deceptive inputs). Every one is rejected, sanitized or safely defaulted; the second round found two real bugs, fixed test-first.
 - An honest limits list: we say what we did not verify.
 
@@ -83,13 +84,13 @@ Tests: `node --test` (Node 22.12 or newer).
 3. Pirate Crypt, story size: "The same settings in the 9:16 story size."
 4. Share link round trip: "Open the link and the same invitation comes back, in a receiver view with a countdown."
 5. Crew review (docs/CREW_FINDINGS_R2.md): "An independent review found two browser-only bugs."
-6. Test run: "166 tests green."
+6. Test run: "312 tests green."
 7. `.kiro/` tree: "Specs, steering, hooks and agents."
 The link-preview image (`app/og.png`) can serve as the thumbnail.
 
 ## Bonus prize fields
-- Bonus Blog Prize: [BLOG_URL] (must say it was written as part of the Kiroween 2026 hackathon; see docs/BLOG_DRAFT.md)
-- Social Blitz Prize: [SOCIAL_URL] (post must start with #KiroweenHackathon26 and be original; see docs/SOCIAL_BLITZ_NOTES.md)
+- Bonus Blog Prize: https://builder.aws.com/content/3LpKUiMT9UXTjR58Q0hYLsvTSv3/green-tests-were-not-enough-what-kiro-crew-found-in-my-kiroween-2026-project (written as part of the Kiroween 2026 hackathon; see docs/BLOG_DRAFT.md)
+- Social Blitz Prize: https://www.linkedin.com/feed/update/urn:li:activity:7525199834258124800/ (post starts with #KiroweenHackathon26)
 
 ## Before pressing Submit (checklist)
 - [ ] Devpost account logged in and registered for Kiroween 2026 (rules accepted by the CEO).

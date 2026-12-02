@@ -14,7 +14,7 @@ const build = (over = {}) => normalizeConfig({
 }).value;
 
 test("test_format_list_and_sizes: three formats with the documented sizes", () => {
-  assert.deepEqual(FORMATS, ["square", "story", "wide"]);
+  assert.deepEqual(FORMATS, ["square", "story", "wide", "avatar"]);
   assert.deepEqual(formatSize("square"), { width: 1080, height: 1080 });
   assert.deepEqual(formatSize("story"), { width: 1080, height: 1920 });
   assert.deepEqual(formatSize("wide"), { width: 1920, height: 1080 });

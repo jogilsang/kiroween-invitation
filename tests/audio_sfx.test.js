@@ -8,7 +8,7 @@ test("test_sfx_plan_is_deterministic: same name and time give the same plan", ()
     assert.deepEqual(sfxPlan(name, 1.25), sfxPlan(name, 1.25));
     assert.ok(sfxPlan(name, 1.25).length >= 1, name);
   }
-  assert.deepEqual(Object.keys(SFX).sort(), ["creak", "pop", "squish"]);
+  assert.deepEqual(Object.keys(SFX).sort(), ["chime", "creak", "open", "pop", "squish", "tick"]);
   const p = sfxPlan("pop", 2)[0];
   assert.deepEqual(Object.keys(p).sort(), ["dur", "freq0", "freq1", "gain", "t0", "type"]);
   assert.ok(p.t0 >= 2);

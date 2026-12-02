@@ -68,5 +68,26 @@ m contrast-on-style-save.json "$proj/engine/svg.js" 1
 m contrast-on-style-save.json "$proj/app/main.js" 0
 m contrast-on-style-save.json "$proj/app/style.css.bak" 0
 
+# --- deploy/make_public.sh internal-document checks (PUBLIC_SCAN_ONLY=1, throwaway fixture) ---
+# Markers are glued from two halves so this file never contains them whole (the scan would catch itself).
+pub="$tmp/pub"; mkdir -p "$pub/.kiro" "$pub/docs"
+echo "MIT License" > "$pub/LICENSE"; echo "node_modules" > "$pub/.gitignore"
+pubrun(){ out="$(PUBLIC_SCAN_ONLY=1 bash "$proj/deploy/make_public.sh" "$pub" 2>&1)"; rc=$?; }
+pubcase(){ # name expected_rc expected_text   (fixture already prepared)
+  pubrun; check "make_public: $1" "$2" "$rc"
+  echo "$out" | grep -q "$3" && echo "PASS make_public: $1 shows '$3'" || { echo "FAIL make_public: $1 missing '$3'"; failn=$((failn+1)); }
+}
+pubcase "clean fixture is READY" 0 "RESULT: READY"
+echo "[YOUR"" NOTE: fill me]" > "$pub/docs/a.md"; pubcase "author-note placeholder -> FAIL" 1 "FAIL  no unfilled author-note"; rm "$pub/docs/a.md"
+echo "## 사용자 검""토 메모" > "$pub/docs/b.md"; pubcase "Korean memo heading -> FAIL" 1 "FAIL  no Korean reviewer memo"; rm "$pub/docs/b.md"
+echo "제출 전 이 ""절 전체를" > "$pub/docs/b.md"; pubcase "'this section' marker -> FAIL" 1 "FAIL  no Korean reviewer memo"; rm "$pub/docs/b.md"
+echo "제출 전 ""삭제" > "$pub/docs/c.md"; pubcase "delete-before-submit marker -> FAIL" 1 "FAIL  no 'delete before submit'"; rm "$pub/docs/c.md"
+echo "Blog: [BLOG""_URL]" > "$pub/docs/d.md"; pubcase "open blog URL placeholder -> WARN only" 0 "WARN  submission URL"; rm "$pub/docs/d.md"
+echo "Post: [SOCIAL""_URL]" > "$pub/docs/d.md"; pubcase "open social URL placeholder -> WARN only" 0 "WARN  submission URL"; rm "$pub/docs/d.md"
+mkdir -p "$pub/docs/drafts"; pubcase "docs/drafts present -> FAIL" 1 "FAIL  no docs/drafts"; rmdir "$pub/docs/drafts"
+mkdir -p "$pub/docs/review_r4"; pubcase "docs/review_r* present -> FAIL" 1 "FAIL  no docs/review_r"; rmdir "$pub/docs/review_r4"
+touch "$pub/docs/DEADLINE_CHECKLIST.md"; pubcase "DEADLINE_CHECKLIST.md present -> FAIL" 1 "FAIL  no DEADLINE_CHECKLIST"; rm "$pub/docs/DEADLINE_CHECKLIST.md"
+touch "$pub/docs/PRE_SUBMIT.md"; pubcase "PRE_SUBMIT.md present -> FAIL" 1 "FAIL  no PRE_SUBMIT"; rm "$pub/docs/PRE_SUBMIT.md"
+
 echo "selftest: $pass passed, $failn failed"
 [ "$failn" -eq 0 ]

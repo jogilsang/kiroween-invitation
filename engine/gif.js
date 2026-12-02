@@ -40,7 +40,7 @@ function validate({ width, height, frames, delayCs, loop }) {
 const key15 = (r, g, b) => ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
 
 /** Returns { palette: [[r,g,b],...] (<=MAX_COLORS), exact: boolean }. */
-function buildPalette(frames, px) {
+function buildPalette(frames, px, maxColors = MAX_COLORS) {
   const total = px * frames.length;
   const step = Math.max(1, Math.ceil(total / SAMPLE_LIMIT));
   const cnt = new Uint32Array(32768);
@@ -59,7 +59,7 @@ function buildPalette(frames, px) {
     for (const k of list) { c += cnt[k]; r += sr[k]; g += sg[k]; b += sb[k]; }
     return [Math.round(r / c), Math.round(g / c), Math.round(b / c)];
   };
-  if (bins.length <= MAX_COLORS) return { palette: bins.map((k) => mean([k])), exact: step === 1 };
+  if (bins.length <= maxColors) return { palette: bins.map((k) => mean([k])), exact: step === 1 };
 
   // median cut: repeatedly split the box with the most pixels x widest channel
   const spanOf = (list) => {
@@ -71,7 +71,7 @@ function buildPalette(frames, px) {
   };
   const weight = (list) => { let c = 0; for (const k of list) c += cnt[k]; return c; };
   const boxes = [{ list: bins, ...spanOf(bins), w: weight(bins) }];
-  while (boxes.length < MAX_COLORS) {
+  while (boxes.length < maxColors) {
     let bi = -1, bs = -1;
     boxes.forEach((b, i) => { if (b.list.length > 1) { const s = b.w * (b.span + 1); if (s > bs) { bs = s; bi = i; } } });
     if (bi < 0) break;
@@ -181,18 +181,19 @@ function lzw(indices, minCode) {
 /**
  * Encode frames as an animated GIF.
  * @param {{width:number,height:number,frames:(Uint8Array|Uint8ClampedArray)[],
- *   delayCs:number,loop?:number,delta?:boolean,onProgress?:(done:number,total:number)=>void}} opts
+ *   delayCs:number,loop?:number,delta?:boolean,maxColors?:number (2..255, default 255; fewer colors = smaller file),onProgress?:(done:number,total:number)=>void}} opts
  * @returns {Uint8Array}
  * @throws {RangeError} on invalid input, before anything large is allocated.
  */
 export function encodeGif(opts) {
   const o = opts && typeof opts === "object" ? opts : {};
-  const { width, height, frames, delayCs, loop = 0, onProgress, delta = true } = o;
+  const { width, height, frames, delayCs, loop = 0, onProgress, delta = true, maxColors = MAX_COLORS } = o;
   validate({ width, height, frames, delayCs, loop });
+  if (!isInt(maxColors) || maxColors < 2 || maxColors > MAX_COLORS) throw new RangeError(`maxColors must be an integer from 2 to ${MAX_COLORS}`);
   const px = width * height;
 
-  const { palette } = buildPalette(frames, px);
-  const needsDither = !isExactSet(frames, px);
+  const { palette } = buildPalette(frames, px, maxColors);
+  const needsDither = !isExactSet(frames, px, maxColors);
   const map = makeMapper(palette);
 
   const transparent = palette.length; // the reserved slot, never a real color
@@ -259,12 +260,12 @@ export function encodeGif(opts) {
 
 // Dithering is only used when the palette could not hold every color: then
 // each 15-bit bin maps to its own palette entry and nothing needs hiding.
-function isExactSet(frames, px) {
+function isExactSet(frames, px, maxColors) {
   const seen = new Set();
   for (const f of frames) {
     for (let i = 0; i < px; i++) {
       seen.add(key15(f[i * 4], f[i * 4 + 1], f[i * 4 + 2]));
-      if (seen.size > MAX_COLORS) return false;
+      if (seen.size > maxColors) return false;
     }
   }
   return true;

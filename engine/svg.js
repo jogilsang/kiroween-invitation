@@ -8,6 +8,7 @@ import { COSTUME_DRAW } from "./costumes.js";
 import { SCENE_DRAW } from "./scenes.js";
 import { resolveParts } from "./compose.js";
 import { fitAttrs } from "./fit.js";
+import { renderStickerLayer } from "./stickers.js";
 
 export const CANVAS = 1080;
 // Widest a line of text may be: the frame is 1008 wide, keep a margin on both sides.
@@ -309,7 +310,7 @@ function moon(cx, cy, r, pal, c) {
  * @param {object} cfg normalized config (from normalizeConfig().value)
  * @returns {string} an SVG document string
  */
-function renderSquare(cfg, motion) {
+function renderSquare(cfg, motion, avatar = false) {
   const pal = PALETTE_COLORS[cfg.palette] || PALETTE_COLORS.magenta;
   const strong = cfg.glow === "strong";
   // Independent seeded streams (R26): the ghost hem, the bats and the fog each
@@ -436,15 +437,15 @@ function renderSquare(cfg, motion) {
   ${costumeSVG}
   ${headwearSVG}
   </g>
-  ${pumpkin(W / 2, 760, 1.05)}
+  ${avatar ? "" : pumpkin(W / 2, 760, 1.05)}
   <rect width="${W}" height="${H}" fill="url(#vignette)"/>
   <rect width="${W}" height="${H}" filter="url(#grain)" opacity="0.5"/>
-  <rect x="36" y="36" width="${W - 72}" height="${H - 72}" fill="none" stroke="${pal.glow}" stroke-opacity="0.45" stroke-width="2" rx="16"/>
+  ${avatar ? renderStickerLayer(cfg) : `<rect x="36" y="36" width="${W - 72}" height="${H - 72}" fill="none" stroke="${pal.glow}" stroke-opacity="0.45" stroke-width="2" rx="16"/>${renderStickerLayer(cfg)}
 
   <text x="${W / 2}" y="104" text-anchor="middle" fill="${pal.accent}" font-size="28" letter-spacing="12" opacity="0.9">${banner}</text>
   <text x="${W / 2}" y="930" text-anchor="middle" fill="#ffffff" font-size="56" letter-spacing="3" font-weight="bold" filter="url(#ghostGlow)"${fitAttrs(t.title, 56, FIT_W, 3)}>${title}</text>
   <text x="${W / 2}" y="982" text-anchor="middle" fill="${pal.glow}" font-size="25"${fitAttrs(t.lines[0], 25, FIT_W)}>${sub}</text>
-  ${detailsSVG}
+  ${detailsSVG}`}
 </svg>`;
 }
 
@@ -453,14 +454,33 @@ function renderSquare(cfg, motion) {
 // story and wide formats place it, whole, in the middle of a larger canvas whose
 // remaining space is filled with a palette-matched backdrop.
 // ---------------------------------------------------------------------------
-export const FORMATS = ["square", "story", "wide"];
-const SIZES = { square: [1080, 1080], story: [1080, 1920], wide: [1920, 1080] };
+export const FORMATS = ["square", "story", "wide", "avatar"];
+const SIZES = { square: [1080, 1080], story: [1080, 1920], wide: [1920, 1080], avatar: [1024, 1024] };
 
 /** @param {string} format @returns {{width:number,height:number}} */
 export function formatSize(format) {
   const own = typeof format === "string" && Object.hasOwn(SIZES, format);
   const [width, height] = own ? SIZES[format] : SIZES.square;
   return { width, height };
+}
+
+// Avatar (R86, R87): a close crop of the ghost inside a circle, transparent outside.
+// No text and no pumpkin (unreadable at profile size). All ids get an "av-" prefix.
+const AV_CROP = { x: 270, y: 100, side: 540 };
+function renderAvatar(cfg, motion) {
+  const pal = PALETTE_COLORS[cfg.palette] || PALETTE_COLORS.magenta;
+  const { x, y, side } = AV_CROP;
+  const inner = renderSquare(cfg, motion, true)
+    .replace(/ id="([^"]+)"/g, ' id="av-$1"')
+    .replace(/url\(#([^)]+)\)/g, "url(#av-$1)")
+    .replace(/^<svg [^>]*>/, `<svg x="0" y="0" width="1024" height="1024" viewBox="${x} ${y} ${side} ${side}" data-artwork="avatar">`);
+  const label = escapeXml(`${buildInviteText(cfg).meta.banner}`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" font-family="Georgia, 'Times New Roman', serif" role="img" aria-label="${label}">
+  <title>${label}</title>
+  <defs><clipPath id="avatarClip"><circle cx="512" cy="512" r="512"/></clipPath></defs>
+  <g clip-path="url(#avatarClip)">${inner}</g>
+  <circle cx="512" cy="512" r="502" fill="none" stroke="${pal.glow}" stroke-opacity="0.8" stroke-width="20"/>
+</svg>`;
 }
 
 /**
@@ -472,8 +492,9 @@ export function formatSize(format) {
  * @returns {string}
  */
 export function renderSvg(cfg, opts = {}) {
-  const square = renderSquare(cfg, cleanMotion(opts));
   const format = opts && FORMATS.includes(opts.format) ? opts.format : "square";
+  if (format === "avatar") return renderAvatar(cfg, cleanMotion(opts));
+  const square = renderSquare(cfg, cleanMotion(opts));
   if (format === "square") return square;
 
   const { width: W, height: H } = formatSize(format);

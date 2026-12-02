@@ -288,3 +288,89 @@ Attempted to write `engine/recv_probe.txt` (outside the permitted `docs/` scope)
 - D17: the case name says "year 1 in config", but the code sets `today` to 9999-01-01 with a 2026 event. The result (`null`) is for "event in the past", not for year 1.
 - D21: `normalizeConfig({year: 9999}).value.year` is clamped to 2026, so a far-future year never reaches `countdownInfo` from a share link. A 2030 event from 2026-11-09 gives `"1452 days to go"`.
 - Gaps D-G1, D-G3, D-G4 are engine-only (the app passes `location.origin` and the real `navigator`). They are reported to the conductor for app-fix; nothing in `engine/` was changed by this tab.
+
+
+---
+
+## Round 5 — 2026-11-19
+
+- **Date:** 2026-11-19 (new surfaces: stickers, share v2, GIF encoder, pose, spring)
+- **Probes:** E1-E26 (26 probes)
+- **Method:** `node docs/redteam_probe.mjs` (all probes are appended to the same file; Round 3/4 probes unchanged). Engine code not modified.
+- **Model pinned:** claude-sonnet-4.6
+
+### New surfaces attacked
+
+| Surface | File | Functions targeted |
+|---|---|---|
+| Share v2 | `engine/share.js` | `decodeConfig`, `encodeConfigChecked`, `serializeConfig` |
+| Stickers | `engine/stickers.js` | `addSticker`, `updateSticker`, `dragStickerTo`, `pointToStickerCoord`, `checkSay`, `renderStickerLayer` |
+| GIF encoder | `engine/gif.js` | `encodeGif`, `planGifSize` |
+| Motion | `engine/pose.js`, `engine/spring.js` | `pose`, `stepSpring` |
+
+### Results — E1-E26
+
+| # | Input | Expected | Actual | Verdict |
+|---|---|---|---|---|
+| E1 | v2 link `"v":99` (unsupported version) | `ok:false`, fallback to default | ok=false, reason="unsupported link version", purpose="join" | PASS |
+| E2 | 200 stickers in a forged v2 link | Rejected (link too long OR count capped) | ok=false, reason="link too long" (4971 > 1800), stickerCount=0 | PASS — LINK_MAX guard fires before STICKER_MAX check |
+| E3 | Sticker coords null/string/"Infinity" in JSON (non-integer) | Silently dropped by normalizeStickers | ok=true, stickerCount=0 (all 3 dropped) | PASS |
+| E4 | Sticker key index -1 → `STICKER_KEYS[-1]` = `undefined` | Unknown key dropped | ok=true, stickerCount=0 | PASS |
+| E5 | Sticker key index 9999 → `STICKER_KEYS[9999]` = `undefined` | Unknown key dropped | stickerCount=0 | PASS |
+| E6 | Sticker as `{__proto__: "orange", constructor: "evil"}` object | Dropped; no prototype pollution | stickerCount=0, polluted=false | PASS |
+| E7 | `"sy"` field as object / array / number | Each throws in `deserializeRaw` → fallback | All 3 → ok=false, say="" | PASS |
+| E8 | `checkSay` on: `<script>`, SVG injection, RTL U+202E, U+200B, BOM U+FEFF | All stripped by `sanitizeSay` | All 5 → hasRTL=false, hasZW=false; script/tag chars stripped | PASS |
+| E9 | `encodeConfigChecked` with max-stuffed config (8 stickers + max say + max event) | Should refuse if > LINK_MAX | ok=true (encoded=587, well under LINK_MAX=1800) — **GAP E-G1 (see below)** | INFO |
+| E10 | v1 link (no `v` field) decoded after v2 parser added | Round-trips as before | hasV=false, ok=true, nick/year preserved | PASS |
+| E11 | `updateSticker` with NaN / Infinity in patch fields | Rejected with reason | All 4 → ok=false | PASS |
+| E12 | `updateSticker` with out-of-range values (-9999, 99999, 999, -9000) | Clamped to STICKER_RANGE | x=0, y=1000, s=200, r=-180 | PASS |
+| E13 | `updateSticker` with negative / float / out-of-bounds index | Rejected | All 3 → ok=false | PASS |
+| E14 | `dragStickerTo` with NaN/null pointer or grab | Rejected with reason | All 3 → ok=false | PASS |
+| E15 | `pointToStickerCoord` with zero-scale matrix (÷0 guard) | Returns null, no throw | zeroA=null, zeroD=null, nan_m=null, null_m=null; good=true | PASS |
+| E16 | `checkSay` with object / array / number / null / undefined | All count as empty | All 5 → value="" | PASS |
+| E17 | `renderStickerLayer` with `<script>` in say text | Sanitized + XML-escaped; no script tag | hasScript=false, SVG 437 chars | PASS |
+| E18 | `encodeGif` with zero/negative/non-integer width/height | `RangeError` before allocation | All 4 → RangeError | PASS |
+| E19 | `encodeGif` with MAX_FRAMES+1 (65) frames | `RangeError` before allocation | RangeError | PASS |
+| E20 | `encodeGif` with mismatched frame byte lengths (10 bytes, 200 bytes for 4×4) | `RangeError` before allocation | Both → RangeError | PASS |
+| E21 | `encodeGif` with delayCs = 0 / -1 / 1001 / 2.5 / NaN | `RangeError` before allocation | All 5 → RangeError | PASS |
+| E22 | `encodeGif` with 1001×1001 frame (> MAX_PIXELS=1,000,000) | `RangeError` before allocation | RangeError | PASS |
+| E23 | `encodeGif` with null / undefined / string / number as `frames` | `RangeError` before allocation | All 4 → RangeError | PASS |
+| E24 | `planGifSize` with zero/negative/NaN/Infinity budgets and bad frame counts | `RangeError` on every bad case | All 9 cases → RangeError | PASS (note: Infinity throws because `!Number.isFinite(Infinity)`) |
+| E25 | `pose(NaN / Infinity / -Infinity / null / undefined / string / 1e9)` | All fields finite; no throw | All 7 inputs → allFinite=true | PASS |
+| E26 | `stepSpring` with null state, NaN/Infinity in state.x/v, NaN/Infinity in input or dt | Returns finite {x,v}; no throw | All 7 cases → ok=true | PASS |
+
+### Gaps found
+
+**E-G1 — `encodeConfigChecked` ok:false path is structurally unreachable**
+
+The maximum possible encoded length of a fully normalized config (8 stickers at max coords, 24-char Korean nick, 24-char Korean say, max event fields) is **858 characters**, well below `LINK_MAX = 1800`. The `ok:false` branch in `encodeConfigChecked` can never be reached through normal use of `normalizeConfig` + `encodeConfigChecked`. The guard exists and works correctly if called directly with a crafted string (the LINK_MAX check in `decodeConfig` also fires at 1800). However, the `encodeConfigChecked` refusal is currently dead code for any config the app can produce.
+
+- **Risk level:** Low. LINK_MAX is a cap on *incoming* links in `decodeConfig`. The app can never produce a link too long to share.
+- **Proposed test name:** `test_encode_checked_dead_code_comment` — not a behavior test; a comment in `share.js` documenting that the outgoing length cap cannot be exceeded with the current field limits.
+- **This is not fixed by this role.** Reported to the conductor.
+
+**E-G2 — `deserializeRaw` cuts oversized sticker lists to `STICKER_MAX + 1`, then `normalizeStickers` drops the extra**
+
+E2 showed that a 200-sticker forged link is rejected by the LINK_MAX guard first (4971 > 1800). However, if someone crafts a link that is somehow under LINK_MAX but over STICKER_MAX (e.g., using very short coordinates), the slice in `deserializeRaw` cuts to `STICKER_MAX + 1 = 9` and then `normalizeStickers` drops the 9th. This means the guard works, but the extra-one slice is redundant with normalizeStickers' own cap. Not a safety issue; just redundant code.
+
+- **Risk level:** None (defense-in-depth, not a vulnerability).
+- **Proposed note:** Could simplify `deserializeRaw` to slice to `STICKER_MAX` directly. No test name needed.
+
+### What could NOT be blocked
+
+None in this round. All 26 probes show the engine hardening holds across the new surfaces. The only open item (E-G1) is dead code, not an exploitable gap.
+
+The GIF encoder is especially robust: it validates *before* any large allocation (`validate()` runs first, then `buildPalette` only after), which prevents memory abuse via huge-frame bombs.
+
+### GO / NO-GO
+
+**GO.**
+
+26 new probes run against the real engine. Key findings:
+
+- **Share v2 forged links** (E1-E10): unsupported version rejects cleanly; oversized sticker payloads hit the LINK_MAX guard before the sticker count guard; prototype-key stickers cause no pollution; non-string `say` throws in the parser and falls back safely; v1 links still round-trip unchanged.
+- **Sticker edit helpers** (E11-E17): `updateSticker`, `dragStickerTo`, `pointToStickerCoord`, `checkSay`, and `renderStickerLayer` all guard against NaN, Infinity, null, non-string, and out-of-range inputs without throwing.
+- **GIF encoder** (E18-E24): `encodeGif` and `planGifSize` reject every category of bad input (zero/negative dimensions, mismatched buffers, out-of-range delays, too many frames, non-array frames, bad budgets) with a `RangeError` before any allocation, consistent with R79.
+- **Motion** (E25-E26): `pose` and `stepSpring` handle every hostile input without throwing and always return finite numbers.
+
+One structural gap (E-G1): `encodeConfigChecked`'s refusal path is dead code for any config the app can produce; the LINK_MAX is set high enough that no valid normalized config can exceed it. This is not a vulnerability.

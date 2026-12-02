@@ -64,3 +64,9 @@ test("test_new_moods_have_own_features: blush cheeks, closed eyes drawn as paths
   assert.ok(!renderSvg(cfg({ mood: "joy" })).includes('data-feature="cheeks"'));
   for (const m of ["wink", "joy", "sleepy"]) assert.ok(/<path/.test(eyes(m)), m);
 });
+
+test("test_unknown_mood_falls_back_to_the_default_expression: R76, same as R7", () => {
+  const fallback = cfg({ mood: "dragon" });
+  assert.equal(fallback.mood, "screaming");
+  assert.equal(renderSvg(fallback), renderSvg(cfg({ mood: "screaming" })));
+});
