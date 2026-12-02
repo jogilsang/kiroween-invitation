@@ -150,7 +150,7 @@ Honest result: PBT did **not** surface a new crash here — the engine was writt
 defensively from the start (result objects, allow-lists, no throw on expected bad
 input). What PBT *did* confirm is the load-bearing invariant for a Costume entry:
 the ASCII stays a clean rectangle for any input. An adversarial probe
-(`한국어` names, `a\nb`, astral-plane `𝕏`, emoji, tabs) showed the reason it holds:
+(`한국어` ("Korean") names, `a\nb`, astral-plane `𝕏`, emoji, tabs) showed the reason it holds:
 `sanitizeNick` strips anything outside the Latin/space/basic-punctuation
 allow-list before it can reach the grid. Known limitation, recorded plainly:
 a non-Latin nickname currently sanitizes to empty rather than rendering in its

@@ -50,6 +50,14 @@ python3 -m http.server 8137
 - `app/` — the screen. Calls the engine only; holds UI state, inline SVG preview, SVG→canvas PNG export, animation loop, GIF worker, audio playback, clipboard.
 - `.kiro/` — Kiro specs, hooks, steering, and custom agents used to build this (required by Kiroween; see `docs/KIRO_EVIDENCE.md`).
 
+## Architecture
+
+Static hosting only: Route 53 alias, CloudFront with Origin Access Control, a private S3 bucket and an ACM certificate (`deploy/template.yaml`). Everything else runs in the visitor's browser.
+
+![Architecture diagram](docs/kiroween-invitation-architecture.drawio.png)
+
+Editable source: `docs/kiroween-invitation-architecture.drawio` (open in draw.io).
+
 ## Kiro usage
 
 Built with Kiro (spec, steering, hooks, custom agents, property-based tests; hooks fire under `kiro-cli --v3`, not on the default 2.x CLI engine we tested, and custom agents have write permissions enforced at the tool level; see `docs/KIRO_EVIDENCE.md` for what was and was not observed) and independently reviewed by Kiro Crew; its findings and how they were closed are in `docs/KIRO_AND_CREW_STORY.md`.

@@ -66,7 +66,7 @@ in a real Chrome, which our Node tests never did, and found:
 | `Buffer is not defined`: the calendar button never switched on in a browser | tests run in Node, where `Buffer` exists | `TextEncoder`; a test deletes `globalThis.Buffer` first |
 | Seven inline SVGs shared element ids, so every palette looked like the first | the engine output is correct; the page assembled it wrongly | thumbnails as `<img>`; 0 duplicate ids counted in headless Chrome |
 | Full-width digits passed the phone-number scan; a place could carry a link | scan tests used ASCII digits only | `\p{Nd}` digits and link patterns, tested |
-| `오후 7시` not read; long Korean lines left the frame | tests used English dates and short text | Korean readers, text fit, tested |
+| `오후 7시` (7 PM) not read; long Korean lines left the frame | tests used English dates and short text | Korean readers, text fit, tested |
 | Live site was still the old build | n/a | redeployed and checked (modules return JavaScript, 6 presets, no duplicate ids) |
 
 The same day our own red-team round found two more bugs the same way (a text

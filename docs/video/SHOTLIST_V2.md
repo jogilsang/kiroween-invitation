@@ -1,50 +1,50 @@
-# 데모 영상 샷리스트 v2 — Kiroween Invitation (3분 이내)
+# Demo Video Shot List v2 — Kiroween Invitation (under 3 minutes)
 
-- 기준: 2026-11-11, branch wt/r2 (312 tests). 제품 방향: **쫀득하게 움직이는 Kiro 유령을 꾸미고, 음악과 함께 GIF로 뽑아 던진다.** 스티커·말풍선·원형 아바타·머리/얼굴 탭 순환·creak 효과음·GIF 강화가 모두 코드에 있어 해당 장면은 확정이다(2026-11-10 판의 "조건부" 표시는 지웠다). 영상 속 화면은 반드시 이 기능이 들어간 최종 빌드에서 녹화한다.
-- 목표 길이 2:50 (심사위원은 3:00을 넘으면 안 봐도 된다, `RULES_CHECK.md` 94행). 재녹화는 **11/28 이후, 코드 동결(12/02) 전**. 영상 자체는 사람이 녹화·업로드한다.
-- v1(`SHOTLIST.md`)은 2026-11-08에 공개한 영상의 대본이라 남겨 둔다. 최종 제출 영상은 이 v2로 다시 녹화하고, 이름이 같은 새 영상을 올린 뒤 Devpost 링크를 교체한다.
-- 자막은 영어(제출 텍스트 규칙). 나레이션도 영어 1인, 한 장면에 한 문장 이내. 한 줄 자막은 화면 아래 한 줄, 한 줄 28자 안팎.
+- Baseline: 2026-11-11, branch wt/r2 (312 tests). Product direction: **decorate a squishy, moving Kiro ghost, export it as a GIF with music, and send it out.** Stickers, speech bubbles, the circular avatar, head/face tap cycling, the creak sound effect, and GIF enhancements are all in the code, so those scenes are confirmed (the "conditional" marks from the 2026-11-10 version were removed). The on-screen footage must be recorded from the final build that includes these features.
+- Target length 2:50 (judges are not required to watch past 3:00, `RULES_CHECK.md` line 94). Re-record **after 11/28 and before the code freeze (12/02)**. A human records and uploads the video itself.
+- v1 (`SHOTLIST.md`) is the script for the video published on 2026-11-08, so it is kept. The final submission video will be re-recorded from this v2; after uploading a new video with the same name, replace the Devpost link.
+- Subtitles are in English (submission text rule). Narration is also one English voice, within one sentence per scene. A subtitle is a single line at the bottom of the screen, about 28 characters per line.
 
-## 심사 4항목 약어
-TI = Technological Implementation(Kiro 활용), DS = Design, IN = Innovation/Idea, PR = Presentation. 각 20%(`RULES_CHECK.md` 43~50행).
+## Judging criteria abbreviations
+TI = Technological Implementation (Kiro usage), DS = Design, IN = Innovation/Idea, PR = Presentation. 20% each (`RULES_CHECK.md` lines 43~50).
 
-## 장면표
+## Scene table
 
-| # | 시간 (길이) | 화면에서 보여줄 것 | 한 줄 자막 초안 | 답하는 항목 |
+| # | Time (length) | What to show on screen | One-line subtitle draft | Criteria answered |
 |---|---|---|---|---|
-| S1 | 0:00–0:12 (12s) | 어두운 화면에 흰 Kiro 유령이 둥실 떠 있다(눈 깜빡임, 숨쉬기, 꼬리 물결). 휴대폰 화면 녹화로 시작해 "초대장이 숨 쉬는" 첫인상. 문제 제기: 1시, 혼자 코딩, 친구에게 "나 Kiroween 한다, 같이 할 사람?" | "A plain text invite felt flat." | PR(누구를 위한 무슨 문제), DS |
-| S2 | 0:12–0:38 (26s) | 유령을 손가락으로 누른다 → 납작해졌다가 출렁이며 돌아옴(squish). 드래그로 위아래 늘리고 누르기. **머리를 탭할 때마다 의상이 바뀌고(소리가 켜져 있으면 creak), 얼굴을 탭할 때마다 표정이 바뀐다**(8종: wink, sleepy, surprised, blush, joy 포함). 키보드·스크린리더용 Next costume / Next expression 버튼을 한 컷 보여준다. `pose(t)`가 같은 함수로 미리보기를 구동한다는 한 줄. | "Press it. Tap its head. It answers." | DS(쫀득한 감촉), IN |
-| S3 | 0:38–1:05 (27s) | 룩 갤러리에서 Pirate Crypt 선택, 한글 닉네임, 날짜·시간·장소 입력. 배경(묘지), Remix 3번. **스티커를 추가하고 미리보기에서 손가락으로 끌어 배치, 말풍선 "Boo!"를 넣는다**(슬라이더는 키보드 경로로 남아 있다). | "Pick a look. Drag stickers on." | DS, IN |
-| S4 | 1:05–1:20 (15s) | 음악 토글을 **탭**하는 순간만 소리가 난다(처음엔 무음 표시). 트랙 선택(spooky waltz, 바꿀 때 tick). 효과음은 모두 코드로 합성: squish(누를 때), creak(의상 바뀔 때), pop(GIF 저장 성공), chime(링크 복사·캘린더 저장). 자막: 음악은 CC0, 효과음은 코드로 합성. | "Music starts only when you tap." | IN, TI(라이선스 훅·합성음), DS |
-| S5 | 1:20–1:50 (30s) | **Save as GIF**: 진행률 표시 → 완료 크기(약 1.3 MB) 표시 → 파일을 채팅 앱 목업 또는 Finder 미리보기에서 **끊김 없이 반복 재생**(완료 때 pop). 코드에는 크기 예산 초과나 실패 시 단계적으로 줄여 최대 3번 다시 시도하고 이유를 알리는 로직이 있다(영상에서는 한 줄 자막이면 충분). 이어서 **원형 아바타 내보내기를 선택해 둥근 프로필 사진(투명 모서리 PNG)으로 보여주고**, 스토리 9:16 PNG 저장. | "One tap. A GIF that loops." | PR(end-to-end 작동), IN, DS |
-| S6 | 1:50–2:08 (18s) | 링크 복사(chime) → 새 탭(휴대폰이면 메신저에서 열기). 받는 사람 화면: 같은 초대장과 스티커, 카운트다운, Add to calendar, Make your own. 받는 사람이 소리를 켜면 문 열리는 open 효과음. 서버·계정 없음. | "Same link, same ghost. No server." | PR, DS |
-| S7 | 2:08–2:20 (12s) | 터미널 `node --test` → **312 tests**(녹화 직전 실제 값으로 교체) 초록. 속성 기반 테스트 17개 한 줄. "같은 설정이면 같은 바이트": GIF도 같은 설정이면 같은 바이트(`test_gif_is_deterministic`). | "Same settings, same bytes. Even the GIF." | TI, IN |
-| S8 | 2:20–2:42 (22s) | `.kiro/` 트리: 스펙 81개 요구사항(EARS), steering(motion, audio-license, media-pipeline), 훅(audio-license-guard가 목록에 없는 오디오를 막는 로그), 에이전트 6개(media-lab은 GIF·오디오 파일만 쓰기 허용), cmux + git worktree 3탭 병렬 작업. 이어서 Kiro Crew가 브라우저에서 찾은 버그 두 건(`CREW_FINDINGS_R2.md`). | "Spec first. Hooks as night watchman." | TI |
-| S9 | 2:42–2:50 (8s) | 완성된 초대장 전체 화면, 유령이 한 번 윙크. 로고 카드 없이 URL만 자막. | "Model says, code decides." | PR, IN |
+| S1 | 0:00–0:12 (12s) | A white Kiro ghost floats in a dark screen (blinking, breathing, tail waves). Start with a phone screen recording for the first impression of "an invitation that breathes". Problem statement: 1 a.m., coding alone, telling a friend "I'm doing Kiroween, want to join?" | "A plain text invite felt flat." | PR (what problem for whom), DS |
+| S2 | 0:12–0:38 (26s) | Press the ghost with a finger → it flattens and then wobbles back (squish). Drag to stretch up and down, then press. **Each tap on the head changes the costume (creak if sound is on), and each tap on the face changes the expression** (8 kinds, including wink, sleepy, surprised, blush, joy). Show the Next costume / Next expression buttons for keyboard and screen readers in one cut. One line that `pose(t)` drives the preview with the same function. | "Press it. Tap its head. It answers." | DS (squishy feel), IN |
+| S3 | 0:38–1:05 (27s) | Choose Pirate Crypt from the look gallery, enter a Korean nickname, and enter date, time, and place. Background (graveyard), Remix 3 times. **Add a sticker and drag it into place with a finger in the preview, and add the speech bubble "Boo!"** (the slider remains as the keyboard path). | "Pick a look. Drag stickers on." | DS, IN |
+| S4 | 1:05–1:20 (15s) | Sound plays only at the moment the music toggle is **tapped** (muted indicator at first). Select a track (spooky waltz, with a tick when switching). All sound effects are synthesized in code: squish (on press), creak (when the costume changes), pop (GIF saved successfully), chime (link copied, calendar saved). Subtitle: music is CC0, sound effects are synthesized in code. | "Music starts only when you tap." | IN, TI (license hook, synthesized sound), DS |
+| S5 | 1:20–1:50 (30s) | **Save as GIF**: progress indicator → completed size (about 1.3 MB) shown → the file **loops seamlessly** in a chat-app mockup or Finder preview (pop on completion). The code has logic that, when the size budget is exceeded or it fails, reduces step by step and retries up to 3 times and tells the user why (one subtitle line is enough in the video). Next, **choose the circular avatar export and show it as a round profile picture (PNG with transparent corners)**, and save the story 9:16 PNG. | "One tap. A GIF that loops." | PR (works end to end), IN, DS |
+| S6 | 1:50–2:08 (18s) | Copy link (chime) → new tab (open in a messenger if on a phone). Recipient's screen: the same invitation and stickers, countdown, Add to calendar, Make your own. When the recipient turns sound on, the door-opening open sound effect plays. No server or account. | "Same link, same ghost. No server." | PR, DS |
+| S7 | 2:08–2:20 (12s) | Terminal `node --test` → **312 tests** (replace with the actual value right before recording) green. One line on the 17 property-based tests. "Same settings, same bytes": the GIF too has the same bytes for the same settings (`test_gif_is_deterministic`). | "Same settings, same bytes. Even the GIF." | TI, IN |
+| S8 | 2:20–2:42 (22s) | `.kiro/` tree: spec with 81 requirements (EARS), steering (motion, audio-license, media-pipeline), hooks (log of audio-license-guard blocking audio not on the list), 6 agents (media-lab may write only GIF and audio files), cmux + git worktree 3-tab parallel work. Then the two bugs Kiro Crew found in the browser (`CREW_FINDINGS_R2.md`). | "Spec first. Hooks as night watchman." | TI |
+| S9 | 2:42–2:50 (8s) | The finished invitation full screen, the ghost winks once. No logo card; only the URL as a subtitle. | "Model says, code decides." | PR, IN |
 
-합계 170초(2:50): 12+26+27+15+30+18+12+22+8. 3:00까지 10초 남으므로 컷이 늘어도 S3·S5 편집으로 흡수해 2:55를 넘기지 않는다.
+Total 170 seconds (2:50): 12+26+27+15+30+18+12+22+8. With 10 seconds left until 3:00, even if cuts grow, absorb them by editing S3 and S5 so it does not exceed 2:55.
 
-## 심사 항목별로 어느 장면이 답하는가
+## Which scene answers each judging criterion
 
-| 항목 | 답하는 장면 | 한 문장 근거 |
+| Criterion | Scenes that answer it | One-sentence basis |
 |---|---|---|
-| TI (Kiro 활용) | S7, S8, S4 | 스펙(R1~R87) + 테스트 이름 추적, 훅 발동 로그, steering, 에이전트 쓰기 권한, 병렬 worktree, Crew 독립 점검. S4는 오디오 라이선스 훅을 실제 장면으로 연결 |
-| Design | S2, S3, S5, S1 | 쫀득한 터치, 머리·얼굴 탭으로 바뀌는 의상·표정, 끌어 놓는 스티커, 어둡고 빛나는 룩, GIF가 끊김 없이 반복, 첫 장면부터 움직임 |
-| Innovation | S2, S4, S5, S7 | 순수 함수 `pose(t)` 하나가 미리보기·GIF·아바타를 모두 구동, 모델 없이 결정론, 코드로 합성한 효과음 |
-| Presentation | S1, S5, S6, S9 | 한 사람의 장면으로 시작, 처음부터 끝까지 작동(만들기 → GIF → 링크 → 받는 사람), 3분 이내 |
+| TI (Kiro usage) | S7, S8, S4 | Spec (R1~R87) + test-name traceability, hook firing log, steering, agent write permissions, parallel worktrees, Crew independent review. S4 connects the audio license hook to an actual scene |
+| Design | S2, S3, S5, S1 | Squishy touch, costume/expression changed by head/face taps, drag-and-drop stickers, a dark glowing look, a GIF that loops seamlessly, motion from the very first scene |
+| Innovation | S2, S4, S5, S7 | One pure function `pose(t)` drives the preview, GIF, and avatar, determinism without a model, sound effects synthesized in code |
+| Presentation | S1, S5, S6, S9 | Starts with one person's scene, works from start to finish (create → GIF → link → recipient), under 3 minutes |
 
-## 음악·소재 규칙 (`RULES_CHECK.md` 97행: 허가 없는 저작권 음악·상표 금지)
-- 영상 배경음은 **앱이 재생하는 CC0 트랙 3개**(`assets/audio/LICENSES.md`: spooky-waltz, cute-tune, creepy-ambient)와 코드 합성 효과음만 쓴다. 외부 BGM, 유료 라이브러리, 유튜브 오디오 라이브러리는 쓰지 않는다. 나레이션은 사람 목소리 또는 TTS.
-- CC0여도 YouTube Content ID 클레임이 날 수 있다(`LICENSES.md` 한계 절). 업로드 직후 "저작권 확인"을 사람이 보고, 클레임이 뜨면 해당 구간 음악을 끄고 효과음만으로 다시 올린다.
-- 화면에 Kiro 로고가 나오는 유령은 제품 소재다. 그 외 제3자 로고(AWS, Google, 메신저 앱 아이콘)는 흐리게 처리하거나 일반 아이콘으로 대체한다. 채팅 앱 목업은 앱 이름을 쓰지 않는다.
-- 화면에 계정 ID, 키, 고객사명, 사용자의 다른 탭이 보이지 않게 클린 Chrome 게스트 창에서 녹화한다.
+## Music and material rules (`RULES_CHECK.md` line 97: no copyrighted music or trademarks without permission)
+- For background audio in the video, use only the **3 CC0 tracks the app plays** (`assets/audio/LICENSES.md`: spooky-waltz, cute-tune, creepy-ambient) and code-synthesized sound effects. Do not use external BGM, paid libraries, or the YouTube audio library. Narration is a human voice or TTS.
+- Even with CC0, a YouTube Content ID claim can occur (limits section of `LICENSES.md`). Right after upload, a human checks "Copyright"; if a claim appears, turn off the music for that segment and re-upload with sound effects only.
+- The ghost shown with the Kiro logo on screen is product material. Other third-party logos (AWS, Google, messenger app icons) are blurred or replaced with generic icons. The chat-app mockup does not use app names.
+- Record in a clean Chrome guest window so that account IDs, keys, customer names, and the user's other tabs are not visible on screen.
 
-## 녹화 전 확인 (사람 몸)
-- [ ] 라이브 URL이 PW7~PW10(탭 순환, 링크 v2, 아바타, 스티커 드래그)이 들어간 최종 빌드인지 확인(코드 동결 12/02 이후 빌드로). 낡은 탭 금지.
-- [ ] S5·S1은 **실기기 휴대폰 화면 녹화**를 한 번 섞는다(대상 기기 작동 장면, `RULES_CHECK.md` 95행).
-- [ ] S4 소리는 직접 귀로 듣고 볼륨·트랙을 정한다(에이전트는 소리를 들을 수 없다, `KIRO_EVIDENCE.md` 미확인 항목).
-- [ ] S7의 테스트 개수는 녹화 직전 `node --test`로 다시 읽는다(2026-11-11 값 312, 속성 테스트 17개).
-- [ ] S2·S3은 **실기기 터치**로 머리/얼굴 탭과 스티커 끌기를 직접 해 보고 손맛이 어색하면 컷을 줄인다(휴대폰 터치 느낌은 아직 사람이 확인하지 않았다, `tasks.md` PW10).
-- [ ] S4·S6의 효과음(squish, creak, pop, chime, tick, open)은 직접 귀로 듣고 거슬리는 것은 영상에서 소리를 줄인다.
-- [ ] 녹화본에 실제로 찍힌 기능만 나레이션과 자막에 쓴다. 폰 Safari·Firefox는 확인하지 않았으니 "모든 기기에서 된다"고 말하지 않는다.
-- [ ] 완성본 한 번 처음부터 끝까지 시청, 길이 3:00 미만 확인, YouTube 공개 설정.
+## Pre-recording checks (human-only)
+- [ ] Confirm the live URL is the final build containing PW7~PW10 (tab cycling, link v2, avatar, sticker drag) (a build from after the 12/02 code freeze). No stale tabs.
+- [ ] Mix in one **real-device phone screen recording** for S5 and S1 (a scene of operation on the target device, `RULES_CHECK.md` line 95).
+- [ ] Listen to the S4 sound yourself and decide the volume and track (the agent cannot hear sound, unverified item in `KIRO_EVIDENCE.md`).
+- [ ] Re-read the S7 test count with `node --test` right before recording (value on 2026-11-11 is 312, 17 property tests).
+- [ ] For S2 and S3, try the head/face taps and sticker dragging with **real-device touch** yourself, and shorten the cut if the feel is awkward (a human has not yet confirmed the phone touch feel, `tasks.md` PW10).
+- [ ] Listen to the sound effects of S4 and S6 (squish, creak, pop, chime, tick, open) yourself, and lower the volume in the video for any that grate.
+- [ ] Use in narration and subtitles only features that were actually captured in the recording. Phone Safari and Firefox were not checked, so do not say "it works on all devices".
+- [ ] Watch the finished cut once from start to finish, confirm the length is under 3:00, set YouTube to public.
